@@ -21,22 +21,11 @@ import CachedImage from "../../../../components/CachedImage";
 import PhotoCarousel from "../../../../components/PhotoCarousel";
 import { parseAttachmentImages } from "../../../../features/attachments/images";
 import { useTabBarInset } from "../../../../hooks/useTabBarInset";
+import {
+  hrefDeCategoria,
+  parseTags,
+} from "../../../../features/events/categorias";
 
-const parseTags = (value) => {
-  if (!value) return [];
-  if (Array.isArray(value)) return value.filter(Boolean);
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (trimmed.startsWith("[")) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        if (Array.isArray(parsed)) return parsed.filter(Boolean);
-      } catch (_) {}
-    }
-    return trimmed.split(",").map((t) => t.trim()).filter(Boolean);
-  }
-  return [];
-};
 
 // La portada es la primera foto. Se usa el parser compartido para que el
 // origen de la URL sea el mismo que en la galeria.
@@ -96,7 +85,7 @@ const INFO_ROWS = [
 
 export default function EventDetailScreen() {
   const tabBarInset = useTabBarInset();
-  const { eventID, tab, from } = useLocalSearchParams();
+  const { eventID, tab, from, categoria, isla } = useLocalSearchParams();
   // Ruta de vuelta, construida con lo que llego por parametro y no con el
   // historial: al historial le da igual de donde entraste, y si cambias de
   // pestaña mientras estas aqui te devolveria al ultimo sitio visitado.
@@ -105,6 +94,11 @@ export default function EventDetailScreen() {
     const origen = typeof from === "string" ? from : null;
     if (origen === "perfil") {
       return `/(tabs)/perfil${pestana ? `?tab=${pestana}` : ""}`;
+    }
+    // Desde la lista de una categoria se vuelve a esa lista, con la isla que
+    // estuviera filtrando: devolver al landing haria empezar de cero.
+    if (origen === "categoria" && typeof categoria === "string" && categoria) {
+      return hrefDeCategoria(categoria, typeof isla === "string" ? isla : null);
     }
     return `/(tabs)/hoy-en-la-isla${pestana ? `?tab=${pestana}` : ""}`;
   })();

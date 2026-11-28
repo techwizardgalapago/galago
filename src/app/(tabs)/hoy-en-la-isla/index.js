@@ -22,6 +22,11 @@ import CachedImage from "../../../components/CachedImage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { parseAttachmentImages } from "../../../features/attachments/images";
 import { useTabBarInset } from "../../../hooks/useTabBarInset";
+import {
+  categoriasPopulares,
+  hrefDeCategoria,
+  parseTags,
+} from "../../../features/events/categorias";
 
 const TABS = [
   { key: "hoy", label: "Hoy en la isla" },
@@ -85,27 +90,6 @@ const normalizeToken = (value) =>
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
-
-const parseTags = (value) => {
-  if (!value) return [];
-  if (Array.isArray(value)) return value.filter(Boolean);
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (trimmed.startsWith("[")) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        if (Array.isArray(parsed)) return parsed.filter(Boolean);
-      } catch (error) {
-        // fallback to splitting
-      }
-    }
-    return trimmed
-      .split(",")
-      .map((tag) => tag.trim())
-      .filter(Boolean);
-  }
-  return [];
-};
 
 // La portada es la primera foto. Se usa el parser compartido para que el
 // origen de la URL sea el mismo que en la galeria.
@@ -320,23 +304,10 @@ export default function HoyEnLaIslaScreen() {
   }, [allEvents]);
 
   const categories = useMemo(() => {
-    if (!allEvents.length) return CATEGORY_CHIPS_FALLBACK;
-    const counts = new Map();
-    allEvents.forEach((event) => {
-      parseTags(event.eventTags).forEach((tag) => {
-        const clean = tag.replace(/^#/, "").trim();
-        if (!clean) return;
-        counts.set(clean, (counts.get(clean) || 0) + 1);
-      });
-    });
-    const palette = ["#ED8924", "#EA78BF", "#904CCC", "#009CAD"];
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 4)
-      .map(([label], index) => ({
-        label,
-        color: palette[index % palette.length],
-      }));
+    // Las de respaldo son solo decorado mientras no han llegado los eventos:
+    // no llevan a ningun sitio porque no hay nada que listar todavia.
+    const populares = categoriasPopulares(allEvents, 4);
+    return populares.length ? populares : CATEGORY_CHIPS_FALLBACK;
   }, [allEvents]);
 
   const dayItems = useMemo(() => {
@@ -604,12 +575,17 @@ export default function HoyEnLaIslaScreen() {
                   contentContainerStyle={styles.categoryRow}
                 >
                   {categories.map((chip) => (
-                    <View
+                    <Pressable
                       key={chip.label}
                       style={[styles.categoryChip, { backgroundColor: chip.color }]}
+                      onPress={() =>
+                        router.push(hrefDeCategoria(chip.label))
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ver todos los eventos de ${chip.label}`}
                     >
                       <Text style={styles.categoryText}>{chip.label}</Text>
-                    </View>
+                    </Pressable>
                   ))}
                 </ScrollView>
               </View>
