@@ -126,7 +126,7 @@ export const camposDelLugar = async (lugar, { limpiar = false } = {}) => {
     // El enlace es opcional y sirve aunque no se lean las coordenadas (se
     // abre en Maps), asi que un enlace que no se entiende no frena el evento.
     try {
-      const coords = await getCoordsFromGoogleMapsLink(enlace);
+      const coords = await getCoordsFromGoogleMapsLink(enlace, { isla: lugar.isla });
       if (coords && Number.isFinite(coords.latitude) && Number.isFinite(coords.longitude)) {
         aMano.lugarLatitud = coords.latitude;
         aMano.lugarLongitud = coords.longitude;

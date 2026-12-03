@@ -311,7 +311,9 @@ export default function CrearNegocioScreen() {
       // - hay link Y
       // - no se llenaron coords manualmente
       if (mapsUrl && (!latitudeStr || !longitudeStr)) {
-        const coords = await getCoordsFromGoogleMapsLink(mapsUrl);
+        const coords = await getCoordsFromGoogleMapsLink(mapsUrl, {
+          isla: form.venueLocation,
+        });
         if (!coords) {
           // Los enlaces cortos de la app si sirven: lo que fallaba era que
           // se pegaba el texto entero que comparte Maps, con el nombre del

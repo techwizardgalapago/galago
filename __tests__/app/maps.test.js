@@ -2,6 +2,8 @@ import { Platform } from "react-native";
 import {
   extraerUrl,
   extractLatLngFromGoogleMapsUrl,
+  extractLatLngFromPlusCode,
+  decodificarPlusCode,
   getCoordsFromGoogleMapsLink,
 } from "../../src/utils/maps";
 import { api } from "../../src/services/api";
@@ -89,7 +91,62 @@ describe(`extractLatLngFromGoogleMapsUrl`, () => {
   });
 });
 
+// El link corto que comparte la app de Maps a veces lleva a una URL sin
+// coordenadas, solo con el nombre y un Plus Code. Asi fallo 'Mi Caleta Inn'.
+const SIN_COORDENADAS =
+  "https://www.google.com/maps/place/7M6Q%2B5Q7+Mi+Caleta+Inn,+Daphne+y+Petrel,+Barrio+El+Eden,+Puerto+Ayora/data=!4m2!3m1!1s0x9aaa5d437d673a15:0xf13ad9ca643008ad!18m1!1e1?utm_source=mstt_1&entry=gps";
+const MI_CALETA_INN = { latitude: -0.7395875, longitude: -90.3105781 };
+
+describe("Plus Codes", () => {
+  it("decodifica un codigo completo (ejemplo oficial de Open Location Code)", () => {
+    expect(decodificarPlusCode("8FVC9G8F+6X")).toEqual({
+      latitude: 47.3655625,
+      longitude: 8.5249375,
+    });
+  });
+
+  it("completa un codigo recortado con un punto cercano", () => {
+    expect(decodificarPlusCode("9G8F+6X", { lat: 47.4, lng: 8.6 })).toEqual(
+      decodificarPlusCode("8FVC9G8F+6X")
+    );
+    // Sin punto de referencia no se adivina.
+    expect(decodificarPlusCode("9G8F+6X")).toBeNull();
+  });
+
+  it("saca la ubicacion de la URL sin coordenadas", () => {
+    expect(extractLatLngFromGoogleMapsUrl(SIN_COORDENADAS)).toBeNull();
+    expect(extractLatLngFromPlusCode(SIN_COORDENADAS, "Isla Santa Cruz")).toEqual(MI_CALETA_INN);
+    // Sin isla le basta el pueblo que viene en la propia URL.
+    expect(extractLatLngFromPlusCode(SIN_COORDENADAS)).toEqual(MI_CALETA_INN);
+  });
+
+  it("usa la isla para codigos de las otras islas", () => {
+    // El mismo codigo recortado cae en sitios distintos segun la isla: San
+    // Cristobal y Santa Cruz estan a mas de medio grado.
+    const enSanCristobal = extractLatLngFromPlusCode("/maps/place/3CW2%2BQ4", "Isla San Cristóbal");
+    expect(enSanCristobal.longitude).toBeGreaterThan(-90);
+    expect(enSanCristobal.latitude).toBeCloseTo(-0.9, 0);
+  });
+
+  it("no confunde palabras en mayusculas con un Plus Code", () => {
+    expect(extractLatLngFromPlusCode("https://www.google.com/maps/place/CAFE+BAR", "Santa Cruz")).toBeNull();
+  });
+});
+
 describe(`getCoordsFromGoogleMapsLink en ${Platform.OS}`, () => {
+  it("lee el Plus Code cuando el link corto lleva a una URL sin coordenadas", async () => {
+    const corto = "https://maps.app.goo.gl/FDu1SdRqC9biFftQ7?g_st=ac";
+    if (isWeb) {
+      api.get.mockResolvedValue({ data: { resolved: SIN_COORDENADAS } });
+    } else {
+      global.fetch = jest.fn().mockResolvedValue({ url: SIN_COORDENADAS });
+    }
+
+    await expect(
+      getCoordsFromGoogleMapsLink(corto, { isla: "Isla Santa Cruz" })
+    ).resolves.toEqual(MI_CALETA_INN);
+  });
+
   it("extrae directo de un link largo sin resolver nada", async () => {
     const url = "https://www.google.com/maps/@-0.7435,-90.3139,17z";
 

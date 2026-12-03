@@ -95,8 +95,131 @@ async function resolveShortMapsUrlWeb(shortUrl) {
   }
 }
 
-// 4. Función completa: acepta link corto o largo, cualquier plataforma
-export async function getCoordsFromGoogleMapsLink(texto) {
+// 1b. Plus Code (Open Location Code).
+//
+// Al compartir un sitio desde la app de Google Maps, el link corto a veces
+// lleva a una URL sin coordenadas: solo el nombre, un id interno de Google y
+// un Plus Code, p. ej. /maps/place/7M6Q%2B5Q7+Mi+Caleta+Inn,...+Puerto+Ayora.
+// El Plus Code SI es la ubicacion (precision ~14 m) y se decodifica aqui.
+//
+// Suele venir recortado ("7M6Q+5Q7", sin las 4 primeras cifras) y para
+// completarlo hace falta un punto cercano, a menos de medio grado. Galapagos
+// mide mas que eso de este a oeste, asi que se usa el puerto de la isla.
+const OLC_ALFABETO = '23456789CFGHJMPQRVWX';
+const OLC_RESOLUCIONES = [20, 1, 0.05, 0.0025, 0.000125];
+
+const REFERENCIAS_ISLA = [
+  { claves: ['san cristobal', 'baquerizo', 'el progreso'], lat: -0.9, lng: -89.61 },
+  { claves: ['isabela', 'villamil'], lat: -0.956, lng: -90.966 },
+  { claves: ['santa cruz', 'puerto ayora', 'bellavista', 'baltra'], lat: -0.745, lng: -90.313 },
+];
+
+const sinTildes = (texto) =>
+  String(texto ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase();
+
+// Punto de referencia a partir de la isla del formulario ("Isla Santa Cruz",
+// "Isabela"...) o, si no, del pueblo que trae la propia URL.
+const referenciaDeIsla = (...textos) => {
+  for (const texto of textos) {
+    const t = sinTildes(texto).replace(/\+/g, ' ');
+    const ref = REFERENCIAS_ISLA.find((r) => r.claves.some((c) => t.includes(c)));
+    if (ref) return ref;
+  }
+  return null;
+};
+
+// Centro de un Plus Code completo (8 cifras antes del '+').
+const decodificarCodigoCompleto = (codigo) => {
+  const cifras = codigo.replace('+', '');
+  let lat = -90;
+  let lng = -180;
+  let i = 0;
+  for (; i < Math.min(cifras.length, 10); i += 2) {
+    const res = OLC_RESOLUCIONES[i / 2];
+    lat += OLC_ALFABETO.indexOf(cifras[i]) * res;
+    lng += OLC_ALFABETO.indexOf(cifras[i + 1] ?? '2') * res;
+  }
+  let altoLat = OLC_RESOLUCIONES[Math.min(i / 2, 5) - 1];
+  let anchoLng = altoLat;
+  // Cifras de rejilla (11 en adelante): cada una divide la celda en 5x4.
+  for (; i < cifras.length; i += 1) {
+    const d = OLC_ALFABETO.indexOf(cifras[i]);
+    altoLat /= 5;
+    anchoLng /= 4;
+    lat += Math.floor(d / 4) * altoLat;
+    lng += (d % 4) * anchoLng;
+  }
+  return { latitude: lat + altoLat / 2, longitude: lng + anchoLng / 2 };
+};
+
+// Las primeras `n` cifras del Plus Code de un punto.
+const prefijoDe = (lat, lng, n) => {
+  let a = lat + 90;
+  let b = lng + 180;
+  let prefijo = '';
+  for (let i = 0; i < n / 2; i += 1) {
+    const res = OLC_RESOLUCIONES[i];
+    const da = Math.floor(a / res);
+    const db = Math.floor(b / res);
+    prefijo += OLC_ALFABETO[da] + OLC_ALFABETO[db];
+    a -= da * res;
+    b -= db * res;
+  }
+  return prefijo;
+};
+
+const redondear = (n) => Math.round(n * 1e7) / 1e7;
+
+export function decodificarPlusCode(codigo, referencia) {
+  const [antes, despues = ''] = String(codigo).toUpperCase().split('+');
+  if (!antes || antes.length % 2 || antes.length > 8 || despues.length < 2) return null;
+
+  if (antes.length === 8) {
+    const c = decodificarCodigoCompleto(`${antes}+${despues}`);
+    return { latitude: redondear(c.latitude), longitude: redondear(c.longitude) };
+  }
+
+  // Codigo recortado: se completa con las cifras del punto de referencia y
+  // luego se corrige si el resultado cayo en la celda vecina.
+  if (!referencia) return null;
+  const faltan = 8 - antes.length;
+  const res = 20 ** (2 - faltan / 2);
+  const c = decodificarCodigoCompleto(
+    `${prefijoDe(referencia.lat, referencia.lng, faltan)}${antes}+${despues}`
+  );
+  let { latitude, longitude } = c;
+  if (referencia.lat + res / 2 < latitude) latitude -= res;
+  else if (referencia.lat - res / 2 > latitude) latitude += res;
+  if (referencia.lng + res / 2 < longitude) longitude -= res;
+  else if (referencia.lng - res / 2 > longitude) longitude += res;
+  return { latitude: redondear(latitude), longitude: redondear(longitude) };
+}
+
+const OLC_EN_TEXTO = /(?:^|[/=\s+,])([2-9CFGHJMPQRVWX]{2,8})(?:%2B|\+)([2-9CFGHJMPQRVWX]{2,7})(?=$|[^2-9A-Z])/;
+
+export function extractLatLngFromPlusCode(url, isla) {
+  if (!url) return null;
+  const encontrado = String(url).match(OLC_EN_TEXTO);
+  if (!encontrado) return null;
+  let ruta = String(url);
+  try {
+    ruta = decodeURIComponent(ruta);
+  } catch {
+    // Si la URL trae un % suelto se busca el pueblo en el texto tal cual.
+  }
+  return decodificarPlusCode(
+    `${encontrado[1]}+${encontrado[2]}`,
+    referenciaDeIsla(isla, ruta)
+  );
+}
+
+// 4. Función completa: acepta link corto o largo, cualquier plataforma.
+// `isla` (opcional) es la isla elegida en el formulario; hace falta para los
+// Plus Codes recortados (ver arriba).
+export async function getCoordsFromGoogleMapsLink(texto, { isla } = {}) {
   if (!texto) return null;
 
   // Lo primero: quedarse solo con el enlace. Lo que llega puede ser el texto
@@ -119,5 +242,10 @@ export async function getCoordsFromGoogleMapsLink(texto) {
     if (resolved) finalUrl = resolved;
   }
 
-  return extractLatLngFromGoogleMapsUrl(finalUrl);
+  return (
+    extractLatLngFromGoogleMapsUrl(finalUrl) ||
+    extractLatLngFromPlusCode(finalUrl, isla) ||
+    // El texto que comparte la app a veces trae el Plus Code fuera del link.
+    extractLatLngFromPlusCode(texto, isla)
+  );
 }
