@@ -285,6 +285,8 @@ export default function HoyEnLaIslaScreen() {
     return [...upcoming, ...past]
       .slice(0, 2)
       .map((event) => ({
+        // Sin el id la tarjeta no sabia a que evento llevar y no abria nada.
+        eventID: event.eventID,
         title: event.eventName || "Evento destacado",
         location: formatLocation(event),
         date: (() => {
@@ -603,7 +605,18 @@ export default function HoyEnLaIslaScreen() {
                   }}
                 >
                   {featuredEvents.map((event) => (
-                    <View key={event.title} style={styles.featuredCard}>
+                    // Las de respaldo (sin eventID) son decorado mientras
+                    // llegan los eventos y no llevan a ningun sitio.
+                    <Pressable
+                      key={event.eventID || event.title}
+                      style={styles.featuredCard}
+                      disabled={!event.eventID}
+                      accessibilityRole={event.eventID ? "button" : undefined}
+                      accessibilityLabel={event.eventID ? `Ver evento ${event.title}` : undefined}
+                      onPress={() =>
+                        router.push(`/(tabs)/hoy-en-la-isla/${event.eventID}?tab=${activeTab}`)
+                      }
+                    >
                       {event.image ? (
                         <CachedImage
                           source={{ uri: event.image }}
@@ -628,7 +641,7 @@ export default function HoyEnLaIslaScreen() {
                         </Text>
                         <Text style={styles.featuredTitle}>{event.title}</Text>
                       </LinearGradient>
-                    </View>
+                    </Pressable>
                   ))}
                 </ScrollView>
                 <View style={styles.carouselRow}>
