@@ -137,3 +137,46 @@ export const camposDelLugar = async (lugar, { limpiar = false } = {}) => {
   }
   return aMano;
 };
+
+const numero = (v) => {
+  const n = typeof v === 'number' ? v : Number(primero(v));
+  return v == null || v === '' || !Number.isFinite(n) ? null : n;
+};
+
+// A donde lleva en Google Maps tocar el lugar en la ficha de un evento. En
+// orden de precision:
+//   1. el link de Maps que pego quien escribio el lugar a mano: es el pin del
+//      sitio exacto, con su nombre;
+//   2. las coordenadas, del lugar a mano o del Venue de la lista;
+//   3. una busqueda con el nombre, la direccion y la isla.
+// `venue` es el Venue enlazado, si se tiene a mano. Devuelve '' si no hay
+// nada con que buscar.
+export const urlDeMapsDelEvento = (evento, venue = null) => {
+  if (!evento) return '';
+  const aMano = !primero(evento.eventVenueID) && !!evento.lugarNombre;
+
+  if (aMano && evento.lugarMapsUrl) {
+    const enlace = extraerUrl(evento.lugarMapsUrl);
+    if (/^https?:\/\//i.test(enlace)) return enlace;
+  }
+
+  const lat = aMano ? numero(evento.lugarLatitud) : numero(venue?.latitude);
+  const lng = aMano
+    ? numero(evento.lugarLongitud)
+    : numero(venue?.longitude ?? venue?.longitud);
+  if (lat != null && lng != null) {
+    return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+  }
+
+  const partes = [
+    primero(evento.eventVenueName) || evento.lugarNombre,
+    primero(evento.direccionVenues) || evento.lugarDireccion,
+    primero(evento.eventIslandLocation),
+  ]
+    .map((p) => String(p ?? '').trim())
+    .filter(Boolean);
+  if (!partes.length) return '';
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+    [...partes, 'Galápagos'].join(', ')
+  )}`;
+};

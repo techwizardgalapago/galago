@@ -25,6 +25,7 @@ import {
   hrefDeCategoria,
   parseTags,
 } from "../../../../features/events/categorias";
+import { primero, urlDeMapsDelEvento } from "../../../../utils/lugarEvento";
 
 
 // La portada es la primera foto. Se usa el parser compartido para que el
@@ -110,6 +111,12 @@ export default function EventDetailScreen() {
   const { isMobile } = useMedia();
   const contentWidth = isMobile ? { width: "100%" } : { width: "100%", maxWidth: 720 };
   const [whatsappConfirmVisible, setWhatsappConfirmVisible] = useState(false);
+  const [mapsConfirmVisible, setMapsConfirmVisible] = useState(false);
+  // El Venue del lugar, para sus coordenadas. Los escritos a mano no tienen.
+  const venueDelLugar = useSelector((s) => {
+    const id = primero(event?.eventVenueID);
+    return id ? (s.venues?.list || []).find((v) => v.venueID === id) || null : null;
+  });
 
   if (!event) {
     return (
@@ -125,6 +132,16 @@ export default function EventDetailScreen() {
   const fotos = parseAttachmentImages(event.eventImage);
   const tags = parseTags(event.eventTags);
   const category = tags[0]?.replace(/^#/, "").toUpperCase() || "";
+
+  const mapsUrl = urlDeMapsDelEvento(event, venueDelLugar);
+  const abrirMaps = () => {
+    if (!mapsUrl) return;
+    if (Platform.OS === "web") {
+      window.open(mapsUrl, "_blank", "noopener");
+      return;
+    }
+    Linking.openURL(mapsUrl);
+  };
 
   const shareOnWhatsApp = () => {
     const msg = `${event.eventName} - ${formatTimeRange(event)}${event.eventVenueName ? ` en ${event.eventVenueName}` : ""}`;
@@ -233,16 +250,30 @@ export default function EventDetailScreen() {
                     <View style={styles.tableCell}>
                       <Text style={styles.tableLabel}>{row.label}</Text>
                     </View>
-                    <View style={[styles.tableCell, styles.tableCellValue]}>
-                      <Text
-                        style={[
-                          styles.tableValue,
-                          row.isVenue && styles.tableValueVenue,
-                        ]}
+                    {row.isVenue && mapsUrl ? (
+                      <Pressable
+                        onPress={() => setMapsConfirmVisible(true)}
+                        accessibilityRole="link"
+                        accessibilityLabel={`Ver ${value} en Google Maps`}
+                        style={[styles.tableCell, styles.tableCellValue, styles.lugarLink]}
                       >
-                        {value}
-                      </Text>
-                    </View>
+                        <Text style={[styles.tableValue, styles.tableValueVenue, styles.lugarLinkTexto]}>
+                          {value}
+                        </Text>
+                        <Ionicons name="location-outline" size={16} color="#0063A5" />
+                      </Pressable>
+                    ) : (
+                      <View style={[styles.tableCell, styles.tableCellValue]}>
+                        <Text
+                          style={[
+                            styles.tableValue,
+                            row.isVenue && styles.tableValueVenue,
+                          ]}
+                        >
+                          {value}
+                        </Text>
+                      </View>
+                    )}
                   </View>
                 );
               })}
@@ -259,6 +290,39 @@ export default function EventDetailScreen() {
         </ScrollView>
       </View>
       </View>
+
+      {/* Modal confirmación Google Maps */}
+      <Modal
+        visible={mapsConfirmVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setMapsConfirmVisible(false)}
+      >
+        <Pressable
+          style={styles.backdrop}
+          onPress={() => setMapsConfirmVisible(false)}
+        />
+        <View style={styles.confirmSheet}>
+          <Text style={styles.confirmTitle}>Abrir Google Maps?</Text>
+          <View style={styles.confirmActions}>
+            <Pressable
+              style={styles.cancelButton}
+              onPress={() => setMapsConfirmVisible(false)}
+            >
+              <Text style={styles.cancelButtonText}>Cancelar</Text>
+            </Pressable>
+            <Pressable
+              style={styles.openButton}
+              onPress={() => {
+                setMapsConfirmVisible(false);
+                abrirMaps();
+              }}
+            >
+              <Text style={styles.openButtonText}>Abrir</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       {/* Modal confirmación WhatsApp */}
       <Modal
@@ -464,6 +528,15 @@ const styles = StyleSheet.create({
   },
   tableValueVenue: {
     color: "#0063A5",
+  },
+  lugarLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  // Que un nombre largo baje de linea y no empuje el icono fuera.
+  lugarLinkTexto: {
+    flexShrink: 1,
   },
   descSection: {
     paddingHorizontal: 30,

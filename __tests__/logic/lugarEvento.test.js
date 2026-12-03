@@ -115,3 +115,50 @@ describe("lugar de un evento", () => {
     expect(campos).not.toHaveProperty("eventVenueID");
   });
 });
+
+describe("abrir el lugar de un evento en Google Maps", () => {
+  const { urlDeMapsDelEvento } = require("../../src/utils/lugarEvento");
+
+  it("a mano con link: abre el link que pegaron, sin el texto de delante", () => {
+    expect(
+      urlDeMapsDelEvento({
+        lugarNombre: "Mi Caleta Inn",
+        lugarMapsUrl: "https://maps.app.goo.gl/FDu1SdRqC9biFftQ7?g_st=ac",
+        lugarLatitud: -0.73,
+        lugarLongitud: -90.31,
+      })
+    ).toBe("https://maps.app.goo.gl/FDu1SdRqC9biFftQ7?g_st=ac");
+  });
+
+  it("a mano sin link: usa sus coordenadas", () => {
+    expect(
+      urlDeMapsDelEvento({ lugarNombre: "Salida", lugarLatitud: -0.95, lugarLongitud: -90.96 })
+    ).toBe("https://www.google.com/maps/search/?api=1&query=-0.95,-90.96");
+  });
+
+  it("lugar de la lista: usa las coordenadas del Venue", () => {
+    expect(
+      urlDeMapsDelEvento(
+        { eventVenueID: ["recPARQUE"], eventVenueName: ["Parque"] },
+        { venueID: "recPARQUE", latitude: -0.74, longitude: -90.31 }
+      )
+    ).toBe("https://www.google.com/maps/search/?api=1&query=-0.74,-90.31");
+  });
+
+  it("sin coordenadas: busca por nombre, direccion e isla", () => {
+    const url = urlDeMapsDelEvento({
+      eventVenueID: ["recPARQUE"],
+      eventVenueName: ["Parque"],
+      direccionVenues: ["Av. Darwin"],
+      eventIslandLocation: ["Isla Santa Cruz"],
+    });
+    expect(decodeURIComponent(url)).toBe(
+      "https://www.google.com/maps/search/?api=1&query=Parque, Av. Darwin, Isla Santa Cruz, Galápagos"
+    );
+  });
+
+  it("sin nada con que buscar, no hay link", () => {
+    expect(urlDeMapsDelEvento({ eventName: "X" })).toBe("");
+    expect(urlDeMapsDelEvento(null)).toBe("");
+  });
+});
