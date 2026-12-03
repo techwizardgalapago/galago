@@ -592,7 +592,7 @@ export default function HoyEnLaIslaScreen() {
                 </ScrollView>
               </View>
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Eventos Destacadados</Text>
+                <Text style={styles.sectionTitle}>Eventos Destacados</Text>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
