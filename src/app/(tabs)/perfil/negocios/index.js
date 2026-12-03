@@ -29,6 +29,7 @@ import { fetchEventsRemote } from '../../../../store/slices/eventsSlice';
 import { useTabBarInset } from "../../../../hooks/useTabBarInset";
 import { isCurator } from '../../../../features/users/roles';
 import { ratingDeVenue, conteoDeVenue } from '../../../../features/venues/rating';
+import { organizadorDelEvento } from '../../../../utils/lugarEvento';
 
 const isWeb = Platform.OS === 'web';
 
@@ -170,11 +171,8 @@ export default function MisNegociosScreen() {
 
   const myEvents = useMemo(
     () =>
-      allEvents.filter((ev) => {
-        const vid = ev.eventVenueID;
-        if (Array.isArray(vid)) return vid.some((id) => myVenueIds.includes(id));
-        return myVenueIds.includes(vid);
-      }),
+      // Los que organizan mis negocios, sean en el local o en otro lugar.
+      allEvents.filter((ev) => myVenueIds.includes(organizadorDelEvento(ev))),
     [allEvents, myVenueIds]
   );
 

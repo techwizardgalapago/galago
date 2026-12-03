@@ -19,7 +19,13 @@ import AuthBackground from '../../../../../../../components/auth/AuthBackground'
 import AuthCard from '../../../../../../../components/auth/AuthCard';
 import AuthButton from '../../../../../../../components/auth/AuthButton';
 import AuthInput from '../../../../../../../components/auth/AuthInput';
-import Select from '../../../../../../../components/Select';
+import LugarDelEvento from '../../../../../../../components/eventos/LugarDelEvento';
+import {
+  lugarDesdeEvento,
+  validarLugar,
+  camposDelLugar,
+  ISLAS_EVENTO,
+} from '../../../../../../../utils/lugarEvento';
 import { useMedia } from '../../../../../../../hooks/useMedia';
 
 import {
@@ -99,22 +105,27 @@ export default function EditarEventoScreen() {
     (s.events?.list || []).find((e) => e.eventID === eventID)
   );
 
-  const myVenues = useSelector((s) => {
-    const uid = s.auth?.user?.userID;
+  const allVenues = useSelector((s) => s.venues?.list || []);
+  const uid = useSelector((s) => s.auth?.user?.userID);
+  const myVenues = useMemo(() => {
     if (!uid) return [];
-    return (s.venues?.list || []).filter((v) => {
+    return allVenues.filter((v) => {
       const val = v?.userID;
       return Array.isArray(val) ? val.includes(uid) : val === uid;
     });
+  }, [allVenues, uid]);
+
+  // Quien organiza y donde es. Se rellena al cargar el evento.
+  const [lugar, setLugar] = useState({
+    isla: ISLAS_EVENTO[0],
+    organizadorID: '',
+    venueID: '',
+    nombre: '',
+    direccion: '',
+    mapsUrl: '',
   });
 
-  const venueOptions = useMemo(
-    () => myVenues.map((v) => ({ label: v.venueName || 'Sin nombre', value: v.venueID })),
-    [myVenues]
-  );
-
   const [form, setForm] = useState({
-    eventVenueID: '',
     eventName: '',
     eventDescription: '',
     eventPrice: '0',
@@ -148,8 +159,9 @@ export default function EditarEventoScreen() {
     let active = true;
     const init = async (ev) => {
       if (!ev) return;
+      // La isla sale de `islaEvento` o del lookup de la isla del lugar.
+      setLugar(lugarDesdeEvento(ev));
       setForm({
-        eventVenueID: Array.isArray(ev.eventVenueID) ? (ev.eventVenueID[0] || '') : (ev.eventVenueID || ''),
         eventName: ev.eventName || '',
         eventDescription: ev.eventDescription || '',
         eventPrice: ev.eventPrice != null ? String(ev.eventPrice) : '0',
@@ -295,6 +307,8 @@ export default function EditarEventoScreen() {
   const validate = () => {
     const errs = [];
     if (!form.eventName?.trim()) errs.push('Nombre del evento requerido');
+    const errorLugar = validarLugar(lugar);
+    if (errorLugar) errs.push(errorLugar);
     if (!form.eventDescription?.trim()) errs.push('Descripción requerida');
     if (startDate >= endDate) errs.push('La fecha de inicio debe ser antes de la fecha de fin');
     setError(errs[0] || '');
@@ -306,12 +320,16 @@ export default function EditarEventoScreen() {
     if (!validate()) return;
     setSaving(true);
     try {
-      const selectedVenue = myVenues.find((v) => v.venueID === form.eventVenueID);
-
       const fieldsPatch = {
         eventName: form.eventName.trim(),
         eventDescription: form.eventDescription.trim(),
-        eventVenueID: form.eventVenueID ? [form.eventVenueID] : undefined,
+        // `limpiar`: si se pasa de un lugar de la lista a uno escrito a mano
+        // (o al reves), lo del lugar anterior se borra en Airtable.
+        ...(await camposDelLugar(lugar, { limpiar: true })),
+        // El nombre de quien organiza sigue al negocio elegido en "Organiza".
+        organizador:
+          myVenues.find((v) => v.venueID === lugar.organizadorID)?.venueName?.trim() ||
+          undefined,
         startTime: startDate.toISOString(),
         endTime: endDate.toISOString(),
         eventPrice: form.eventPrice ? Number(form.eventPrice) : 0,
@@ -344,14 +362,19 @@ export default function EditarEventoScreen() {
           );
         }
         setProgreso(null);
-        try {
-          await new Promise((r) => setTimeout(r, 2000));
-          const eventFull = await getEventById(eventID);
-          if (eventFull) await dispatch(upsertEventsFromAPIThunk([eventFull]));
-        } catch (_) {}
+        await new Promise((r) => setTimeout(r, 2000));
       }
 
-      dispatch(editEventLocal({ eventID, ...fieldsPatch }));
+      // Se recarga del servidor y no se aplica el cambio a mano: el nombre,
+      // la direccion y la isla que se muestran los calcula el backend segun
+      // el lugar sea de la lista o escrito a mano.
+      try {
+        const eventFull = await getEventById(eventID);
+        if (eventFull) await dispatch(upsertEventsFromAPIThunk([eventFull]));
+        else dispatch(editEventLocal({ eventID, ...fieldsPatch }));
+      } catch {
+        dispatch(editEventLocal({ eventID, ...fieldsPatch }));
+      }
 
       router.replace(detalleHref);
     } catch (e) {
@@ -396,13 +419,11 @@ export default function EditarEventoScreen() {
         onChangeText={(t) => setForm((f) => ({ ...f, eventName: t }))}
         placeholder="Nombre del evento"
       />
-      <Text style={{ fontSize: 14, color: '#1B2222' }}>Negocio:</Text>
-      <Select
-        value={form.eventVenueID}
-        onChange={(val) => setForm((f) => ({ ...f, eventVenueID: val }))}
-        options={venueOptions.length ? venueOptions : [{ label: 'Sin negocios registrados', value: '' }]}
-        placeholder="Seleccionar negocio"
-        style={{ maxWidth: '100%', height: 40 }}
+      <LugarDelEvento
+        lugar={lugar}
+        onChange={setLugar}
+        venues={allVenues}
+        myVenues={myVenues}
       />
       <Text style={{ fontSize: 14, color: '#1B2222' }}>Inicio:</Text>
       {Platform.OS === 'web' ? (

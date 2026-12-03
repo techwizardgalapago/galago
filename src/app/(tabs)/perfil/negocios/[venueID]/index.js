@@ -17,6 +17,7 @@ import Estrellas from "../../../../../components/Estrellas";
 import { ratingDeVenue, conteoDeVenue } from "../../../../../features/venues/rating";
 import { parseAttachmentImages } from "../../../../../features/attachments/images";
 import { useTabBarInset } from "../../../../../hooks/useTabBarInset";
+import { organizadorDelEvento } from '../../../../../utils/lugarEvento';
 
 const WEEKDAYS_ORDER = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
 const EMPTY_SCHEDULES = [];
@@ -36,10 +37,8 @@ export default function VenueDetailScreen() {
   const eventsStatus = useSelector((s) => s.events?.status);
   const allEvents = useSelector((s) => s.events?.list || []);
   const venueEvents = useMemo(
-    () => allEvents.filter((ev) => {
-      const vid = ev.eventVenueID;
-      return Array.isArray(vid) ? vid.includes(venueID) : vid === venueID;
-    }),
+    // Los que organiza este negocio, sean aqui o en otro lugar.
+    () => allEvents.filter((ev) => organizadorDelEvento(ev) === venueID),
     [allEvents, venueID]
   );
   const [remoteSchedules, setRemoteSchedules] = useState(EMPTY_SCHEDULES);

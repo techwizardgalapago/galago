@@ -1,5 +1,5 @@
 // src/app/(tabs)/perfil/negocios/eventos/crear/index.js
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Platform,
   View,
@@ -18,7 +18,7 @@ import AuthBackground from '../../../../../../components/auth/AuthBackground';
 import AuthCard from '../../../../../../components/auth/AuthCard';
 import AuthButton from '../../../../../../components/auth/AuthButton';
 import AuthInput from '../../../../../../components/auth/AuthInput';
-import Select from '../../../../../../components/Select';
+import LugarDelEvento from '../../../../../../components/eventos/LugarDelEvento';
 import { useMedia } from '../../../../../../hooks/useMedia';
 
 import {
@@ -33,6 +33,11 @@ import PhotoGallery from '../../../../../../components/PhotoGallery';
 import { mensajeDeError } from '../../../../../../services/errores';
 import { reducirImagen } from '../../../../../../services/imagenesWeb';
 import ProgresoSubida from '../../../../../../components/ProgresoSubida';
+import {
+  lugarInicial,
+  validarLugar,
+  camposDelLugar,
+} from '../../../../../../utils/lugarEvento';
 
 const MAX_IMAGENES = 6;
 
@@ -83,22 +88,33 @@ export default function CrearEventoScreen() {
   const { isDesktop, isWide } = useMedia();
   const isDesktopLayout = isDesktop || isWide;
 
-  const myVenues = useSelector((s) => {
-    const uid = s.auth?.user?.userID;
+  const allVenues = useSelector((s) => s.venues?.list || []);
+  const uid = useSelector((s) => s.auth?.user?.userID);
+  const myVenues = useMemo(() => {
     if (!uid) return [];
-    return (s.venues?.list || []).filter((v) => {
+    return allVenues.filter((v) => {
       const val = v?.userID;
       return Array.isArray(val) ? val.includes(uid) : val === uid;
     });
-  });
+  }, [allVenues, uid]);
 
-  const venueOptions = useMemo(
-    () => myVenues.map((v) => ({ label: v.venueName || 'Sin nombre', value: v.venueID })),
-    [myVenues]
-  );
+  // Quien organiza y donde es. Se arma una vez: si los negocios llegan tarde
+  // del servidor, el efecto de abajo rellena lo que haya quedado vacio.
+  const [lugar, setLugar] = useState(() => lugarInicial({ preselectedVenueID, myVenues }));
+  useEffect(() => {
+    if (!myVenues.length) return;
+    setLugar((previo) => {
+      if (previo.organizadorID) return previo;
+      const inicial = lugarInicial({ preselectedVenueID, myVenues });
+      if (!inicial.organizadorID) return previo;
+      // Si ya eligio lugar, se respeta (y con el, su isla).
+      return previo.venueID
+        ? { ...previo, organizadorID: inicial.organizadorID }
+        : { ...previo, ...inicial };
+    });
+  }, [myVenues, preselectedVenueID]);
 
   const [form, setForm] = useState({
-    eventVenueID: preselectedVenueID || '',
     eventName: '',
     eventDescription: '',
     eventPrice: '0',
@@ -175,7 +191,8 @@ export default function CrearEventoScreen() {
   // ---------- Validación ----------
   const validate = () => {
     const errs = [];
-    if (!form.eventVenueID) errs.push('Selecciona el negocio del evento');
+    const errorLugar = validarLugar(lugar);
+    if (errorLugar) errs.push(errorLugar);
     if (!form.eventName?.trim()) errs.push('Nombre del evento requerido');
     if (!form.eventDescription?.trim()) errs.push('Descripción requerida');
     if (startDate >= endDate) errs.push('La fecha de inicio debe ser antes de la fecha de fin');
@@ -188,12 +205,12 @@ export default function CrearEventoScreen() {
     if (!validate()) return;
     setSaving(true);
     try {
-      const selectedVenue = myVenues.find((v) => v.venueID === form.eventVenueID);
+      const organizadorVenue = myVenues.find((v) => v.venueID === lugar.organizadorID);
 
       const fields = {
         eventName: form.eventName.trim(),
         eventDescription: form.eventDescription.trim(),
-        eventVenueID: form.eventVenueID ? [form.eventVenueID] : undefined,
+        ...(await camposDelLugar(lugar)),
         startTime: startDate.toISOString(),
         endTime: endDate.toISOString(),
         eventPrice: form.eventPrice ? Number(form.eventPrice) : 0,
@@ -203,7 +220,7 @@ export default function CrearEventoScreen() {
         // Organiza el negocio, no la persona que rellena el formulario. El dia
         // que alguien ajeno al local pueda publicar un evento en el, aqui ira
         // el nombre de quien lo organiza y no el del negocio.
-        organizador: selectedVenue?.venueName?.trim() || undefined,
+        organizador: organizadorVenue?.venueName?.trim() || undefined,
       };
 
       const eventResp = await createEvent(fields);
@@ -308,13 +325,11 @@ export default function CrearEventoScreen() {
         onChangeText={(t) => setForm((f) => ({ ...f, eventName: t }))}
         placeholder="Nombre del evento"
       />
-      <Text style={{ fontSize: 14, color: '#1B2222' }}>Negocio:</Text>
-      <Select
-        value={form.eventVenueID}
-        onChange={(val) => setForm((f) => ({ ...f, eventVenueID: val }))}
-        options={venueOptions.length ? venueOptions : [{ label: 'Sin negocios registrados', value: '' }]}
-        placeholder="Seleccionar negocio"
-        style={{ maxWidth: '100%', height: 40 }}
+      <LugarDelEvento
+        lugar={lugar}
+        onChange={setLugar}
+        venues={allVenues}
+        myVenues={myVenues}
       />
       <Text style={{ fontSize: 14, color: '#1B2222' }}>Inicio:</Text>
       {Platform.OS === 'web' ? (

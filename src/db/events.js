@@ -46,6 +46,22 @@ const imageToText = (valor) => {
   return lista.length ? JSON.stringify(lista) : "";
 };
 
+// Columnas del lugar que llegaron despues: el negocio que organiza (antes era
+// el mismo `eventVenueID`) y el lugar escrito a mano cuando no esta en la
+// lista. Sin ellas, en el telefono un evento en un parque desaparecia de Mis
+// negocios y al editarlo se perdia la direccion escrita.
+const COLUMNAS_LUGAR = [
+  ["eventOrganizerVenueID", "TEXT"],
+  ["islaEvento", "TEXT"],
+  ["lugarNombre", "TEXT"],
+  ["lugarDireccion", "TEXT"],
+  ["lugarMapsUrl", "TEXT"],
+  ["lugarLatitud", "REAL"],
+  ["lugarLongitud", "REAL"],
+];
+const NOMBRES_LUGAR = COLUMNAS_LUGAR.map(([nombre]) => nombre);
+const numeroONull = (v) => (Number.isFinite(v) ? v : null);
+
 export const initEventsTable = async () => {
   const db = getDatabase();
   await db.runAsync(`CREATE TABLE IF NOT EXISTS events (
@@ -64,11 +80,22 @@ export const initEventsTable = async () => {
         organizador TEXT,
         eventCapacity INTEGER,
         eventPrice REAL,
+        ${COLUMNAS_LUGAR.map(([nombre, tipo]) => `${nombre} ${tipo},`).join("\n        ")}
         updated_at INTEGER NOT NULL,
         deleted INTEGER NOT NULL DEFAULT 0,
         isSynced INTEGER DEFAULT 0,
         FOREIGN KEY (eventVenueID) REFERENCES venues(venueID) ON DELETE CASCADE
       );`);
+
+  // Telefonos con la tabla creada antes: se anaden las que falten sin borrar
+  // lo que ya hay.
+  const cols = await db.getAllAsync(`PRAGMA table_info(events)`);
+  const existentes = new Set((cols || []).map((c) => c?.name));
+  for (const [nombre, tipo] of COLUMNAS_LUGAR) {
+    if (!existentes.has(nombre)) {
+      await db.runAsync(`ALTER TABLE events ADD COLUMN ${nombre} ${tipo}`);
+    }
+  }
 };
 
 /** Map an event from API → DB shape (handles Airtable lastModified) */
@@ -146,6 +173,13 @@ const mapEventFromAPI = (ev) => {
     eventPrice: Number.isFinite(source?.eventPrice)
       ? source?.eventPrice
       : null,
+    eventOrganizerVenueID: firstOrNull(source?.eventOrganizerVenueID),
+    islaEvento: source?.islaEvento ?? null,
+    lugarNombre: source?.lugarNombre ?? null,
+    lugarDireccion: source?.lugarDireccion ?? null,
+    lugarMapsUrl: source?.lugarMapsUrl ?? null,
+    lugarLatitud: numeroONull(source?.lugarLatitud),
+    lugarLongitud: numeroONull(source?.lugarLongitud),
     updated_at,
     deleted: source?.deleted ? 1 : 0,
   };
@@ -170,8 +204,9 @@ export const upsertEventsFromAPI = async (events = []) => {
           INSERT INTO events (
             eventID, eventName, eventImage, eventDescription, eventTags, telOrganizador,
             startTime, endTime, eventVenueID, eventVenueName, eventIslandLocation, direccionVenues,
-            organizador, eventCapacity, eventPrice, updated_at, deleted, isSynced
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+            organizador, eventCapacity, eventPrice, ${NOMBRES_LUGAR.join(", ")},
+            updated_at, deleted, isSynced
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${NOMBRES_LUGAR.map(() => "?").join(", ")}, ?, ?, 1)
           ON CONFLICT(eventID) DO UPDATE SET
             eventName = excluded.eventName,
             eventImage = excluded.eventImage,
@@ -187,6 +222,7 @@ export const upsertEventsFromAPI = async (events = []) => {
             organizador = excluded.organizador,
             eventCapacity = excluded.eventCapacity,
             eventPrice = excluded.eventPrice,
+            ${NOMBRES_LUGAR.map((n) => `${n} = excluded.${n},`).join("\n            ")}
             updated_at = excluded.updated_at,
             deleted = excluded.deleted
           WHERE excluded.updated_at >= events.updated_at
@@ -207,6 +243,7 @@ export const upsertEventsFromAPI = async (events = []) => {
             e.organizador,
             e.eventCapacity,
             e.eventPrice,
+            ...NOMBRES_LUGAR.map((n) => e[n]),
             e.updated_at,
             e.deleted,
           ]
@@ -233,12 +270,14 @@ export const remapEventId = async (oldEventID, newEventID) => {
       `INSERT OR IGNORE INTO events (
         eventID, eventName, eventImage, eventDescription, eventTags, telOrganizador,
         startTime, endTime, eventVenueID, eventVenueName, eventIslandLocation, direccionVenues,
-        organizador, eventCapacity, eventPrice, updated_at, deleted, isSynced
+        organizador, eventCapacity, eventPrice, ${NOMBRES_LUGAR.join(", ")},
+        updated_at, deleted, isSynced
       )
       SELECT
         ?, eventName, eventImage, eventDescription, eventTags, telOrganizador,
         startTime, endTime, eventVenueID, eventVenueName, eventIslandLocation, direccionVenues,
-        organizador, eventCapacity, eventPrice, updated_at, deleted, 1
+        organizador, eventCapacity, eventPrice, ${NOMBRES_LUGAR.join(", ")},
+        updated_at, deleted, 1
       FROM events WHERE eventID = ?`,
       [newEventID, oldEventID]
     );
@@ -384,8 +423,9 @@ export const upsertEventsFromAirtableGroups = async (groups = []) => {
             INSERT INTO events (
               eventID, eventName, eventImage, eventDescription, eventTags, telOrganizador,
               startTime, endTime, eventVenueID, eventVenueName, eventIslandLocation, direccionVenues,
-              organizador, eventCapacity, eventPrice, updated_at, deleted, isSynced
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+              organizador, eventCapacity, eventPrice, ${NOMBRES_LUGAR.join(", ")},
+              updated_at, deleted, isSynced
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${NOMBRES_LUGAR.map(() => "?").join(", ")}, ?, ?, 1)
             ON CONFLICT(eventID) DO UPDATE SET
               eventName           = excluded.eventName,
               eventImage          = excluded.eventImage,
@@ -401,6 +441,7 @@ export const upsertEventsFromAirtableGroups = async (groups = []) => {
               organizador         = excluded.organizador,
               eventCapacity       = excluded.eventCapacity,
               eventPrice          = excluded.eventPrice,
+              ${NOMBRES_LUGAR.map((n) => `${n} = excluded.${n},`).join("\n              ")}
               updated_at          = excluded.updated_at,
               deleted             = excluded.deleted,
               isSynced            = 1
@@ -422,6 +463,7 @@ export const upsertEventsFromAirtableGroups = async (groups = []) => {
               e.organizador,
               e.eventCapacity,
               e.eventPrice,
+              ...NOMBRES_LUGAR.map((n) => e[n]),
               e.updated_at,
               e.deleted,
             ]
