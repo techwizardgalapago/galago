@@ -75,6 +75,9 @@ const nombreOrganizador = (valor) => {
   return ID_AIRTABLE.test(texto) ? "" : texto;
 };
 
+// Aire bajo la descripcion, por encima de la barra de pestañas.
+const ESPACIO_FINAL = 56;
+
 const INFO_ROWS = [
   { label: "Día", getValue: (e) => formatDayDate(e.startTime) },
   { label: "Hora", getValue: (e) => formatTimeRange(e), highlight: true },
@@ -224,7 +227,13 @@ export default function EventDetailScreen() {
       {/* White card */}
       <View style={[styles.card, contentWidth]}>
         <ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: tabBarInset }]}
+          // El margen se SUMA a la altura de la barra flotante. Antes la
+          // sustituia: la descripcion acababa justo debajo de la barra y no
+          // se podia subir mas para leer el final con aire.
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: tabBarInset + ESPACIO_FINAL },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           {/* Header */}
@@ -465,7 +474,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingTop: 33,
-    paddingBottom: 40,
     gap: 24,
   },
   header: {
