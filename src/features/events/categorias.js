@@ -8,10 +8,13 @@
 
 export const PALETA = ["#ED8924", "#EA78BF", "#904CCC", "#009CAD"];
 
-// Los tags que se ofrecen al crear o editar un evento. Tienen que coincidir
-// con las opciones del multiple select `eventTags` de Airtable: una que no
-// exista alli hace que Airtable rechace el evento entero. "Otros" es para lo
-// que no encaja en ninguno de los demas.
+// Los tags que se ofrecen al crear o editar un evento. Son los valores que se
+// GUARDAN, y tienen que coincidir con las opciones del multiple select
+// `eventTags` de Airtable, que estan en ingles: una que no exista alli hace
+// que Airtable rechace el evento entero. "Other" es para lo que no encaja en
+// ninguno de los demas.
+//
+// Lo que ve la persona no es este valor sino su traduccion: ver nombreDeTag.
 export const EVENT_TAGS = [
   "Live Music",
   "Community Art",
@@ -19,8 +22,32 @@ export const EVENT_TAGS = [
   "Movies",
   "Open Air",
   "Drinks & Cocktails",
-  "Otros",
+  "Other",
 ];
+
+// Idioma en que la app muestra los textos. Hoy siempre espanol; cuando se
+// pueda elegir idioma, saldra de los ajustes de la persona.
+export const IDIOMA_APP = "es";
+
+// Traduccion de cada tag guardado en Airtable al idioma de la app. La clave
+// va normalizada (sin tildes, minusculas) para que 'Live music' o
+// '#Live Music' escritos a mano en Airtable tambien se traduzcan.
+const TRADUCCION_TAGS = {
+  "live music": { es: "Música en vivo", en: "Live Music" },
+  "community art": { es: "Arte comunitario", en: "Community Art" },
+  "food experience": { es: "Gastronomía", en: "Food Experience" },
+  movies: { es: "Cine", en: "Movies" },
+  "open air": { es: "Al aire libre", en: "Open Air" },
+  "drinks & cocktails": { es: "Bebidas y cócteles", en: "Drinks & Cocktails" },
+  other: { es: "Otros", en: "Other" },
+};
+
+// El nombre de un tag en el idioma de la app. Uno sin traduccion (alguien lo
+// escribio a mano en Airtable) se muestra tal cual, sin la almohadilla.
+export const nombreDeTag = (tag, idioma = IDIOMA_APP) => {
+  const limpio = limpiarEtiqueta(tag);
+  return TRADUCCION_TAGS[normalizarTexto(limpio)]?.[idioma] || limpio;
+};
 
 export const TODAS_LAS_ISLAS = "Todas";
 

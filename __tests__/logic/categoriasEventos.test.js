@@ -266,3 +266,29 @@ describe("yaPaso", () => {
     expect(yaPaso(evento({ eventDate: null }), AHORA)).toBe(true);
   });
 });
+
+describe("tags en el idioma de la app", () => {
+  const { nombreDeTag, EVENT_TAGS } = require("../../src/features/events/categorias");
+
+  it("se guardan en ingles, como las opciones de Airtable, con 'Other' y no 'Otros'", () => {
+    expect(EVENT_TAGS).toContain("Other");
+    expect(EVENT_TAGS).not.toContain("Otros");
+  });
+
+  it("se muestran en espanol", () => {
+    expect(nombreDeTag("Live Music")).toBe("Música en vivo");
+    expect(nombreDeTag("Drinks & Cocktails")).toBe("Bebidas y cócteles");
+    expect(nombreDeTag("Other")).toBe("Otros");
+    // Escritos a mano en Airtable, con almohadilla o en otras mayusculas.
+    expect(nombreDeTag("#live music")).toBe("Música en vivo");
+  });
+
+  it("todos los tags que se ofrecen tienen traduccion", () => {
+    EVENT_TAGS.forEach((tag) => expect(nombreDeTag(tag)).not.toBe(tag));
+  });
+
+  it("en ingles quedan como estan, y uno sin traduccion se ve tal cual", () => {
+    expect(nombreDeTag("Movies", "en")).toBe("Movies");
+    expect(nombreDeTag("#Regeneración")).toBe("Regeneración");
+  });
+});

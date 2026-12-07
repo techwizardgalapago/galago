@@ -24,6 +24,7 @@ import { useTabBarInset } from "../../../../hooks/useTabBarInset";
 import {
   hrefDeCategoria,
   parseTags,
+  nombreDeTag,
 } from "../../../../features/events/categorias";
 import { primero, urlDeMapsDelEvento } from "../../../../utils/lugarEvento";
 
@@ -131,7 +132,7 @@ export default function EventDetailScreen() {
   // abajo las enseña todas a tamaño util.
   const fotos = parseAttachmentImages(event.eventImage);
   const tags = parseTags(event.eventTags);
-  const category = tags[0]?.replace(/^#/, "").toUpperCase() || "";
+  const category = tags[0] ? nombreDeTag(tags[0]).toUpperCase() : "";
 
   const mapsUrl = urlDeMapsDelEvento(event, venueDelLugar);
   const abrirMaps = () => {
@@ -214,7 +215,7 @@ export default function EventDetailScreen() {
             <View style={styles.tagsRow}>
               {tags.map((tag) => (
                 <View key={tag} style={styles.tagPill}>
-                  <Text style={styles.tagText}>{tag}</Text>
+                  <Text style={styles.tagText}>{nombreDeTag(tag)}</Text>
                 </View>
               ))}
             </View>

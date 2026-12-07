@@ -27,6 +27,7 @@ import {
   TODAS_LAS_ISLAS,
   colorDeCategoria,
   etiquetasDeEvento,
+  nombreDeTag,
   eventosDeCategoria,
   hrefDeCategoria,
   islasDeCategoria,
@@ -149,7 +150,7 @@ export default function EventosPorCategoriaScreen() {
             <Text style={styles.backText}>REGRESAR</Text>
           </Pressable>
 
-          <Text style={styles.titulo}>{categoria}</Text>
+          <Text style={styles.titulo}>{nombreDeTag(categoria)}</Text>
         </View>
 
         <View style={styles.card}>
@@ -234,7 +235,7 @@ export default function EventosPorCategoriaScreen() {
                             style={[styles.tagPill, { backgroundColor: `${acento}22` }]}
                           >
                             <Text style={[styles.tagText, { color: acento }]}>
-                              {etiqueta}
+                              {nombreDeTag(etiqueta)}
                             </Text>
                           </View>
                         ))}

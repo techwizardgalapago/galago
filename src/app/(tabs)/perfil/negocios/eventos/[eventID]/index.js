@@ -23,6 +23,7 @@ import { getEventById } from '../../../../../../services/eventsService';
 import PhotoCarousel from "../../../../../../components/PhotoCarousel";
 import { parseAttachmentImages } from "../../../../../../features/attachments/images";
 import { useTabBarInset } from "../../../../../../hooks/useTabBarInset";
+import { nombreDeTag } from '../../../../../../features/events/categorias';
 
 // ---------- Helpers ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -166,7 +167,7 @@ export default function EventoDetailScreen() {
               <View style={styles.tagRow}>
                 {tags.map((tag, i) => (
                   <View key={i} style={styles.tag}>
-                    <Text style={styles.tagText}>#{tag}</Text>
+                    <Text style={styles.tagText}>#{nombreDeTag(tag)}</Text>
                   </View>
                 ))}
               </View>

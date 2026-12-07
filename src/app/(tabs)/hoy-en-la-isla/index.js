@@ -24,6 +24,7 @@ import { parseAttachmentImages } from "../../../features/attachments/images";
 import { useTabBarInset } from "../../../hooks/useTabBarInset";
 import {
   categoriasPopulares,
+  nombreDeTag,
   hrefDeCategoria,
   parseTags,
 } from "../../../features/events/categorias";
@@ -207,7 +208,12 @@ export default function HoyEnLaIslaScreen() {
       const name = normalizeToken(String(event.eventName ?? "").toLowerCase());
       const venue = normalizeToken(String(event.eventVenueName ?? "").toLowerCase());
       const location = normalizeToken(String(event.eventIslandLocation ?? "").toLowerCase());
-      const tags = parseTags(event.eventTags).map((t) => normalizeToken(String(t).toLowerCase()));
+      // Se busca por el tag guardado y por su nombre traducido: quien busca
+      // 'cine' tiene que encontrar los eventos con 'Movies'.
+      const tags = parseTags(event.eventTags).flatMap((t) => [
+        normalizeToken(String(t).toLowerCase()),
+        normalizeToken(nombreDeTag(t).toLowerCase()),
+      ]);
       return (
         name.includes(q) ||
         venue.includes(q) ||
@@ -552,7 +558,7 @@ export default function HoyEnLaIslaScreen() {
                             style={[styles.tagPill, { backgroundColor: tagBackground }]}
                           >
                             <Text style={[styles.tagText, { color: tabStyle.accent }]}>
-                              {tag}
+                              {nombreDeTag(tag)}
                             </Text>
                           </View>
                         ))}
@@ -584,9 +590,9 @@ export default function HoyEnLaIslaScreen() {
                         router.push(hrefDeCategoria(chip.label))
                       }
                       accessibilityRole="button"
-                      accessibilityLabel={`Ver todos los eventos de ${chip.label}`}
+                      accessibilityLabel={`Ver todos los eventos de ${nombreDeTag(chip.label)}`}
                     >
-                      <Text style={styles.categoryText}>{chip.label}</Text>
+                      <Text style={styles.categoryText}>{nombreDeTag(chip.label)}</Text>
                     </Pressable>
                   ))}
                 </ScrollView>
@@ -755,7 +761,7 @@ export default function HoyEnLaIslaScreen() {
                                 { color: tabStyle.accent },
                               ]}
                             >
-                              {tag}
+                              {nombreDeTag(tag)}
                             </Text>
                           </View>
                         ))}
@@ -819,7 +825,7 @@ export default function HoyEnLaIslaScreen() {
                       }
                     >
                       <Text style={[styles.filterTagText, selected && styles.filterTagTextSelected]}>
-                        {tag}
+                        {nombreDeTag(tag)}
                       </Text>
                     </Pressable>
                   );

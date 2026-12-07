@@ -20,7 +20,7 @@ import AuthCard from '../../../../../../../components/auth/AuthCard';
 import AuthButton from '../../../../../../../components/auth/AuthButton';
 import AuthInput from '../../../../../../../components/auth/AuthInput';
 import { joinFullName } from '../../../../../../../features/users/profileComplition';
-import { EVENT_TAGS } from '../../../../../../../features/events/categorias';
+import { EVENT_TAGS, nombreDeTag } from '../../../../../../../features/events/categorias';
 import LugarDelEvento from '../../../../../../../components/eventos/LugarDelEvento';
 import {
   lugarDesdeEvento,
@@ -501,7 +501,7 @@ export default function EditarEventoScreen() {
                 backgroundColor: active ? '#F26719' : '#EDEDED',
               }}
             >
-              <Text style={{ fontSize: 13, color: active ? '#fff' : '#1B2222' }}>{tag}</Text>
+              <Text style={{ fontSize: 13, color: active ? '#fff' : '#1B2222' }}>{nombreDeTag(tag)}</Text>
             </Pressable>
           );
         })}
