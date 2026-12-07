@@ -20,6 +20,7 @@ import AuthCard from '../../../../../../../components/auth/AuthCard';
 import AuthButton from '../../../../../../../components/auth/AuthButton';
 import AuthInput from '../../../../../../../components/auth/AuthInput';
 import { joinFullName } from '../../../../../../../features/users/profileComplition';
+import { EVENT_TAGS } from '../../../../../../../features/events/categorias';
 import LugarDelEvento from '../../../../../../../components/eventos/LugarDelEvento';
 import {
   lugarDesdeEvento,
@@ -51,14 +52,6 @@ import ProgresoSubida from '../../../../../../../components/ProgresoSubida';
 // ---------- Constantes ----------
 const MAX_IMAGENES = 6;
 
-const EVENT_TAGS = [
-  'Live Music',
-  'Community Art',
-  'Food Experience',
-  'Movies',
-  'Open Air',
-  'Drinks & Cocktails',
-];
 
 // ---------- Helpers de fecha ----------
 const pad = (n) => String(n).padStart(2, '0');

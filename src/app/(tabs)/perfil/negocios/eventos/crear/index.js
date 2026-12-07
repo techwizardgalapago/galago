@@ -19,6 +19,7 @@ import AuthCard from '../../../../../../components/auth/AuthCard';
 import AuthButton from '../../../../../../components/auth/AuthButton';
 import AuthInput from '../../../../../../components/auth/AuthInput';
 import { joinFullName } from '../../../../../../features/users/profileComplition';
+import { EVENT_TAGS } from '../../../../../../features/events/categorias';
 import LugarDelEvento from '../../../../../../components/eventos/LugarDelEvento';
 import { useMedia } from '../../../../../../hooks/useMedia';
 
@@ -72,14 +73,6 @@ const toLocalDatetimeString = (date) => {
 };
 
 // ---------- Constantes ----------
-const EVENT_TAGS = [
-  'Live Music',
-  'Community Art',
-  'Food Experience',
-  'Movies',
-  'Open Air',
-  'Drinks & Cocktails',
-];
 
 // Comprime imagen en web antes de subir (evita 413)
 // ---------- Componente principal ----------

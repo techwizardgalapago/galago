@@ -8,6 +8,20 @@
 
 export const PALETA = ["#ED8924", "#EA78BF", "#904CCC", "#009CAD"];
 
+// Los tags que se ofrecen al crear o editar un evento. Tienen que coincidir
+// con las opciones del multiple select `eventTags` de Airtable: una que no
+// exista alli hace que Airtable rechace el evento entero. "Otros" es para lo
+// que no encaja en ninguno de los demas.
+export const EVENT_TAGS = [
+  "Live Music",
+  "Community Art",
+  "Food Experience",
+  "Movies",
+  "Open Air",
+  "Drinks & Cocktails",
+  "Otros",
+];
+
 export const TODAS_LAS_ISLAS = "Todas";
 
 export const normalizarTexto = (value) =>
