@@ -94,8 +94,23 @@ export const etiquetasDeEvento = (event) =>
 // una categoria cambiaria de color en cuanto otra la adelantara en numero de
 // eventos, y la ficha de la lista no podria coincidir con su chip sin
 // arrastrar el color por la URL.
+//
+// Los tags que ofrece la app (EVENT_TAGS) tienen cada uno su color fijo y
+// distinto: con la cuenta de abajo y solo 4 colores, 5 de los 7 caian en el
+// mismo naranja. La cuenta queda para los tags escritos a mano en Airtable.
+const COLOR_DE_TAG = {
+  "live music": "#EA78BF",
+  "community art": "#904CCC",
+  "food experience": "#ED8924",
+  movies: "#009CAD",
+  "open air": "#259D4E",
+  "drinks & cocktails": "#0068AD",
+  other: "#7A8282",
+};
+
 export const colorDeCategoria = (tag) => {
   const texto = normalizarTexto(limpiarEtiqueta(tag));
+  if (COLOR_DE_TAG[texto]) return COLOR_DE_TAG[texto];
   let suma = 0;
   for (let i = 0; i < texto.length; i += 1) suma = (suma * 31 + texto.charCodeAt(i)) % 100000;
   return PALETA[suma % PALETA.length];

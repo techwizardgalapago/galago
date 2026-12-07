@@ -325,3 +325,16 @@ describe("paises del perfil", () => {
     expect(nombreDePais("Germany", "en")).toBe("Germany");
   });
 });
+
+describe("color de cada tag", () => {
+  const { colorDeCategoria, EVENT_TAGS } = require("../../src/features/events/categorias");
+
+  it("los tags de la app tienen cada uno un color distinto", () => {
+    const colores = EVENT_TAGS.map(colorDeCategoria);
+    expect(new Set(colores).size).toBe(EVENT_TAGS.length);
+  });
+
+  it("el mismo tag escrito de otra forma tiene el mismo color", () => {
+    expect(colorDeCategoria("#live music")).toBe(colorDeCategoria("Live Music"));
+  });
+});
