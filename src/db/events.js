@@ -52,8 +52,10 @@ const imageToText = (valor) => {
 // negocios y al editarlo se perdia la direccion escrita.
 const COLUMNAS_LUGAR = [
   ["eventOrganizerVenueID", "TEXT"],
-  // La persona que organiza cuando el evento se crea sin negocio.
+  // La persona que organiza cuando el evento se crea sin negocio, y su
+  // gosito (lookup de Airtable), para el circulo de la ficha.
   ["eventUsers", "TEXT"],
+  ["avatarOrganizador", "TEXT"],
   ["islaEvento", "TEXT"],
   ["lugarNombre", "TEXT"],
   ["lugarDireccion", "TEXT"],
@@ -177,6 +179,7 @@ const mapEventFromAPI = (ev) => {
       : null,
     eventOrganizerVenueID: firstOrNull(source?.eventOrganizerVenueID),
     eventUsers: firstOrNull(source?.eventUsers),
+    avatarOrganizador: firstOrNull(source?.avatarOrganizador),
     islaEvento: source?.islaEvento ?? null,
     lugarNombre: source?.lugarNombre ?? null,
     lugarDireccion: source?.lugarDireccion ?? null,

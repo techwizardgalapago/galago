@@ -215,3 +215,33 @@ describe("evento creado sin negocio, por una persona", () => {
     expect(nombreDelOrganizador({ organizadorID: ORGANIZA_PERSONA }, {})).toBeUndefined();
   });
 });
+
+describe("el circulo de la ficha muestra a quien organiza", () => {
+  const { imagenDelOrganizador } = require("../../src/utils/lugarEvento");
+  const conLogo = { ...bar, venueImage: [{ permanentUrl: "https://cdn/logo.jpg", filename: "logo.jpg" }] };
+  const portada = [{ permanentUrl: "https://cdn/evento.jpg", filename: "evento.jpg" }];
+
+  it("un negocio: su primera foto", () => {
+    expect(
+      imagenDelOrganizador({ eventOrganizerVenueID: ["recBAR"], eventImage: portada }, [conLogo])
+    ).toEqual({ uri: "https://cdn/logo.jpg" });
+  });
+
+  it("una persona: su gosito, aunque el evento sea en un bar con fotos", () => {
+    expect(
+      imagenDelOrganizador(
+        { eventUsers: ["recYO"], eventVenueID: ["recBAR"], avatarOrganizador: ["surf"] },
+        [conLogo]
+      )
+    ).toEqual({ gosito: "surf" });
+    // Sin el lookup, gosito vacio: avatarPorClave pone el de por defecto.
+    expect(imagenDelOrganizador({ eventUsers: ["recYO"] })).toEqual({ gosito: "" });
+  });
+
+  it("un negocio sin fotos o que no se tiene a mano: la portada del evento", () => {
+    expect(
+      imagenDelOrganizador({ eventOrganizerVenueID: ["recBAR"], eventImage: portada }, [bar])
+    ).toEqual({ uri: "https://cdn/evento.jpg" });
+    expect(imagenDelOrganizador({ eventOrganizerVenueID: ["recOTRO"] }, [])).toBeNull();
+  });
+});

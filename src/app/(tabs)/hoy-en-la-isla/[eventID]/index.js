@@ -26,12 +26,14 @@ import {
   parseTags,
   nombreDeTag,
 } from "../../../../features/events/categorias";
-import { primero, urlDeMapsDelEvento } from "../../../../utils/lugarEvento";
+import {
+  primero,
+  urlDeMapsDelEvento,
+  imagenDelOrganizador,
+} from "../../../../utils/lugarEvento";
+import { avatarPorClave } from "../../../../features/users/avatares";
 
 
-// La portada es la primera foto. Se usa el parser compartido para que el
-// origen de la URL sea el mismo que en la galeria.
-const getImageUrl = (value) => parseAttachmentImages(value)[0]?.url || "";
 
 const formatTimeValue = (value) => {
   if (!value) return "";
@@ -113,11 +115,14 @@ export default function EventDetailScreen() {
   const contentWidth = isMobile ? { width: "100%" } : { width: "100%", maxWidth: 720 };
   const [whatsappConfirmVisible, setWhatsappConfirmVisible] = useState(false);
   const [mapsConfirmVisible, setMapsConfirmVisible] = useState(false);
-  // El Venue del lugar, para sus coordenadas. Los escritos a mano no tienen.
+  // Los Venues: el del lugar, para sus coordenadas, y el del negocio que
+  // organiza, para su logo en el circulo de arriba.
+  const allVenues = useSelector((s) => s.venues?.list);
   const venueDelLugar = useSelector((s) => {
     const id = primero(event?.eventVenueID);
     return id ? (s.venues?.list || []).find((v) => v.venueID === id) || null : null;
   });
+  const imagenOrganizador = imagenDelOrganizador(event, allVenues || []);
 
   if (!event) {
     return (
@@ -127,9 +132,8 @@ export default function EventDetailScreen() {
     );
   }
 
-  const imageUrl = getImageUrl(event.eventImage);
-  // La del aro es la portada, en pequeño y junto al título. La galería de
-  // abajo las enseña todas a tamaño util.
+  // El aro de arriba es de quien organiza; las fotos del evento van en la
+  // galería de abajo, a tamaño útil.
   const fotos = parseAttachmentImages(event.eventImage);
   const tags = parseTags(event.eventTags);
   const category = tags[0] ? nombreDeTag(tags[0]).toUpperCase() : "";
@@ -196,9 +200,27 @@ export default function EventDetailScreen() {
                 end={{ x: 1, y: 0 }}
                 style={styles.ringGradient}
               />
-              <View style={styles.imageInner}>
-                {imageUrl ? (
-                  <CachedImage source={{ uri: imageUrl }} style={styles.eventImage} />
+              {/* Quien organiza: el logo del negocio o el gosito de la
+                  persona (ver imagenDelOrganizador). */}
+              <View
+                style={[
+                  styles.imageInner,
+                  imagenOrganizador?.gosito !== undefined && styles.imageInnerGosito,
+                ]}
+              >
+                {imagenOrganizador?.uri ? (
+                  <CachedImage
+                    source={{ uri: imagenOrganizador.uri }}
+                    style={styles.eventImage}
+                  />
+                ) : imagenOrganizador?.gosito !== undefined ? (
+                  <Image
+                    source={avatarPorClave(imagenOrganizador.gosito).imagen}
+                    style={styles.gosito}
+                    resizeMode="contain"
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  />
                 ) : (
                   <View style={[styles.eventImage, styles.imageFallback]} />
                 )}
@@ -438,6 +460,16 @@ const styles = StyleSheet.create({
   eventImage: {
     width: "100%",
     height: "100%",
+  },
+  // Mismo fondo que el circulo del perfil, para que el gosito se vea igual.
+  imageInnerGosito: {
+    backgroundColor: "#9FD4F2",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  gosito: {
+    width: "86%",
+    height: "86%",
   },
   imageFallback: {
     backgroundColor: "#DDE1E1",

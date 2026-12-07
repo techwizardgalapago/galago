@@ -15,6 +15,7 @@
 // viejos no tienen organizador: se toma su lugar, que entonces siempre era el
 // negocio.
 import { extraerUrl, getCoordsFromGoogleMapsLink } from './maps';
+import { parseAttachmentImages } from '../features/attachments/images';
 
 // Las opciones del single select `islaEvento` de Airtable. En Venues la isla
 // (`venueLocation`) lleva "Isla" delante; se comparan sin eso.
@@ -227,4 +228,25 @@ export const nombreDelOrganizador = (lugar, { myVenues = [], nombrePersona = '' 
       ? nombrePersona
       : myVenues.find((v) => v.venueID === lugar?.organizadorID)?.venueName;
   return String(nombre ?? '').trim() || undefined;
+};
+
+// La imagen del circulo de arriba en la ficha del evento: quien lo organiza.
+//   - un negocio: su primera foto, que es su portada y hace de logo (los
+//     Venues no tienen campo de logo);
+//   - una persona: su gosito. El evento lo trae en `avatarOrganizador`, un
+//     lookup de Airtable de `eventUsers` -> `userAvatar`. Sin el, el gosito
+//     por defecto.
+// Si el negocio no tiene fotos o no se tiene a mano, la portada del evento.
+// Devuelve { uri } para una foto, { gosito } con la clave del avatar, o null.
+export const imagenDelOrganizador = (evento, venues = []) => {
+  if (!evento) return null;
+  if (personaDelEvento(evento)) {
+    return { gosito: String(primero(evento.avatarOrganizador) ?? '').trim() };
+  }
+  const negocioID = organizadorDelEvento(evento);
+  const negocio = negocioID ? venues.find((v) => v?.venueID === negocioID) : null;
+  const logo = parseAttachmentImages(negocio?.venueImage)[0]?.url;
+  if (logo) return { uri: logo };
+  const portada = parseAttachmentImages(evento.eventImage)[0]?.url;
+  return portada ? { uri: portada } : null;
 };
