@@ -15,30 +15,13 @@ import ProfileActionsSheet from "../../../components/profile/ProfileActionsSheet
 import AvatarPicker from "../../../components/profile/AvatarPicker";
 import { joinFullName } from "../../../features/users/profileComplition";
 import { isCurator } from "../../../features/users/roles";
+import { getCategoryForVenue } from "../../../features/venues/categoriaDeVenue";
 import { claveDeAvatar } from "../../../features/users/avatares";
 import { setAvatar } from "../../../store/slices/authSlice";
 import { getVenueById } from "../../../services/venuesService";
 import { upsertVenueLocal } from "../../../store/slices/venueSlice";
 import { useTabBarInset } from "../../../hooks/useTabBarInset";
 
-const CATEGORY_VENUE_TYPES = {
-  alimentos: ["restaurante", "café", "cafe"],
-  hoteles: ["hotel", "hostal", "alojamiento", "hospedaje"],
-  actividades: ["teatro", "spa", "museo", "centro turistico", "casa cultural", "parque", "otro"],
-  nocturna: ["club", "bar"],
-  tiendas: ["tienda", "souvenirs"],
-};
-
-const normalizeToken = (v) =>
-  String(v ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-
-const getCategoryForVenue = (venue) => {
-  const cat = normalizeToken(venue?.venueCategory ?? "");
-  for (const [key, types] of Object.entries(CATEGORY_VENUE_TYPES)) {
-    if (types.some((t) => cat.includes(normalizeToken(t)))) return key;
-  }
-  return "alimentos";
-};
 
 const getSiteImageUrl = (siteImage) => {
   try {

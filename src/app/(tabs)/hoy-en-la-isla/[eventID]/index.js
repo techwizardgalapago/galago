@@ -28,10 +28,12 @@ import {
 } from "../../../../features/events/categorias";
 import {
   primero,
+  organizadorDelEvento,
   urlDeMapsDelEvento,
   imagenDelOrganizador,
 } from "../../../../utils/lugarEvento";
 import { avatarPorClave } from "../../../../features/users/avatares";
+import { getCategoryForVenue } from "../../../../features/venues/categoriaDeVenue";
 
 
 
@@ -74,17 +76,21 @@ const nombreOrganizador = (valor) => {
 };
 
 const INFO_ROWS = [
-  { label: "día", getValue: (e) => formatDayDate(e.startTime) },
-  { label: "hora", getValue: (e) => formatTimeRange(e), highlight: true },
-  { label: "lugar", getValue: (e) => e.eventVenueName || "", isVenue: true },
-  { label: "dirección", getValue: (e) => e.direccionVenues || "" },
+  { label: "Día", getValue: (e) => formatDayDate(e.startTime) },
+  { label: "Hora", getValue: (e) => formatTimeRange(e), highlight: true },
+  { label: "Lugar", getValue: (e) => e.eventVenueName || "", isVenue: true },
+  { label: "Dirección", getValue: (e) => e.direccionVenues || "" },
   {
-    label: "precio",
+    label: "Precio",
     getValue: (e) =>
       e.eventPrice ? `$${Number(e.eventPrice).toFixed(2)}` : "Gratis",
     highlight: true,
   },
-  { label: "Organiza", getValue: (e) => nombreOrganizador(e.organizador) },
+  {
+    label: "Organiza",
+    getValue: (e) => nombreOrganizador(e.organizador),
+    isOrganizador: true,
+  },
 ];
 
 export default function EventDetailScreen() {
@@ -139,6 +145,36 @@ export default function EventDetailScreen() {
   const category = tags[0] ? nombreDeTag(tags[0]).toUpperCase() : "";
 
   const mapsUrl = urlDeMapsDelEvento(event, venueDelLugar);
+
+  // Si organiza un negocio, su nombre lleva a la ficha del negocio; al volver
+  // de alli se regresa a este evento. Uno organizado por una persona no.
+  const negocioOrganizadorID = organizadorDelEvento(event);
+  const abrirNegocioOrganizador = () => {
+    const negocio = (allVenues || []).find((v) => v.venueID === negocioOrganizadorID);
+    const pestana = typeof tab === "string" ? `&tab=${tab}` : "";
+    router.push(
+      `/(tabs)/locales/${getCategoryForVenue(negocio)}/${negocioOrganizadorID}?from=evento&evento=${eventID}${pestana}`
+    );
+  };
+
+  // Las filas de la tabla que llevan a otro sitio.
+  const enlaceDeFila = (row, value) => {
+    if (row.isVenue && mapsUrl) {
+      return {
+        onPress: () => setMapsConfirmVisible(true),
+        icono: "location-outline",
+        etiqueta: `Ver ${value} en Google Maps`,
+      };
+    }
+    if (row.isOrganizador && negocioOrganizadorID) {
+      return {
+        onPress: abrirNegocioOrganizador,
+        icono: "storefront-outline",
+        etiqueta: `Ver la ficha de ${value}`,
+      };
+    }
+    return null;
+  };
   const abrirMaps = () => {
     if (!mapsUrl) return;
     if (Platform.OS === "web") {
@@ -261,6 +297,7 @@ export default function EventDetailScreen() {
                 const value = row.getValue(event);
                 if (!value) return null;
                 const isShaded = index % 2 === 1;
+                const enlace = enlaceDeFila(row, value);
                 return (
                   <View
                     key={row.label}
@@ -273,17 +310,17 @@ export default function EventDetailScreen() {
                     <View style={styles.tableCell}>
                       <Text style={styles.tableLabel}>{row.label}</Text>
                     </View>
-                    {row.isVenue && mapsUrl ? (
+                    {enlace ? (
                       <Pressable
-                        onPress={() => setMapsConfirmVisible(true)}
+                        onPress={enlace.onPress}
                         accessibilityRole="link"
-                        accessibilityLabel={`Ver ${value} en Google Maps`}
+                        accessibilityLabel={enlace.etiqueta}
                         style={[styles.tableCell, styles.tableCellValue, styles.lugarLink]}
                       >
                         <Text style={[styles.tableValue, styles.tableValueVenue, styles.lugarLinkTexto]}>
                           {value}
                         </Text>
-                        <Ionicons name="location-outline" size={16} color="#0063A5" />
+                        <Ionicons name={enlace.icono} size={16} color="#0063A5" />
                       </Pressable>
                     ) : (
                       <View style={[styles.tableCell, styles.tableCellValue]}>
@@ -306,7 +343,7 @@ export default function EventDetailScreen() {
           {/* Description */}
           {event.eventDescription ? (
             <View style={styles.descSection}>
-              <Text style={styles.descHeading}>descripción</Text>
+              <Text style={styles.descHeading}>Descripción</Text>
               <Text style={styles.descBody}>{event.eventDescription}</Text>
             </View>
           ) : null}

@@ -108,12 +108,16 @@ export default function VenueDetailScreen() {
   const contentWidth = isMobile
     ? { width: "100%" }
     : { width: "100%", maxWidth: 720, alignSelf: "center" };
-  const { venueID, category, from, tab, island } = useLocalSearchParams();
+  const { venueID, category, from, tab, island, evento } = useLocalSearchParams();
   // Ruta de vuelta por parametro, no por historial: asi se regresa a donde se
   // entro aunque el usuario haya cambiado de pestaña mientras estaba aqui.
   const backHref = (() => {
     if (from === "perfil") {
       return `/(tabs)/perfil${typeof tab === "string" ? `?tab=${tab}` : ""}`;
+    }
+    // Desde 'Organiza' en la ficha de un evento se vuelve a ese evento.
+    if (from === "evento" && typeof evento === "string" && evento) {
+      return `/(tabs)/hoy-en-la-isla/${evento}${typeof tab === "string" ? `?tab=${tab}` : ""}`;
     }
     // Se devuelve la isla que estaba seleccionada en el listado, para no
     // reiniciar el filtro al volver.
@@ -545,7 +549,7 @@ export default function VenueDetailScreen() {
                         `${s.openingTime_ ?? "--:--"} - ${s.closingTime_ ?? "--:--"}`
                     )
                     .join("  ")
-                : "cerrado";
+                : "Cerrado";
               return (
                 <View
                   key={day}
@@ -555,7 +559,7 @@ export default function VenueDetailScreen() {
                   ]}
                 >
                   <View style={styles.tableDay}>
-                    <Text style={styles.tableDayText}>{day.toLowerCase()}</Text>
+                    <Text style={styles.tableDayText}>{day}</Text>
                   </View>
                   <View style={styles.tableValue}>
                     <Text style={styles.tableValueText}>{value}</Text>
@@ -988,7 +992,6 @@ const styles = StyleSheet.create({
     fontWeight: "300",
     color: "#000",
     lineHeight: 18.2,
-    textTransform: "lowercase",
   },
 
   // Barra de acciones sticky
