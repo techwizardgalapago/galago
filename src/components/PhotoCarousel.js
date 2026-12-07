@@ -3,6 +3,7 @@ import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import CachedImage from './CachedImage';
+import VisorDeFotos from './VisorDeFotos';
 
 /**
  * Pasa una a una las fotos de un local o un evento.
@@ -13,6 +14,8 @@ import CachedImage from './CachedImage';
  * El paso se mide con `onLayout` en vez de darlo por sabido: estas pantallas
  * dimensionan el contenedor como porcentaje del ancho que les toque, que no se
  * conoce hasta que se coloca.
+ *
+ * Tocar una foto la abre entera a pantalla completa (VisorDeFotos).
  */
 export default function PhotoCarousel({
   images = [],
@@ -23,6 +26,8 @@ export default function PhotoCarousel({
   const scrollRef = useRef(null);
   const [indice, setIndice] = useState(0);
   const [ancho, setAncho] = useState(0);
+  // La foto abierta a pantalla completa, o null.
+  const [abierta, setAbierta] = useState(null);
 
   const irA = (destino) => {
     if (images.length < 2 || !ancho) return;
@@ -51,12 +56,19 @@ export default function PhotoCarousel({
           }}
         >
           {images.map((img, i) => (
-            <CachedImage
+            <Pressable
               key={img.filename || img.url || i}
-              source={{ uri: img.url }}
-              style={[imageStyle, ancho ? { width: ancho } : null]}
-              resizeMode="cover"
-            />
+              onPress={() => setAbierta(i)}
+              style={ancho ? { width: ancho } : null}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={`Ver foto ${i + 1} completa`}
+            >
+              <CachedImage
+                source={{ uri: img.url }}
+                style={[imageStyle, ancho ? { width: ancho } : null]}
+                resizeMode="cover"
+              />
+            </Pressable>
           ))}
         </ScrollView>
       ) : (
@@ -74,6 +86,13 @@ export default function PhotoCarousel({
           <Ionicons name="chevron-back" size={20} color="#FDFDFC" />
         </Pressable>
       ) : null}
+
+      <VisorDeFotos
+        visible={abierta !== null}
+        fotos={images.map((img) => img.url)}
+        inicial={abierta ?? 0}
+        onClose={() => setAbierta(null)}
+      />
 
       {hayVarias ? (
         <View style={styles.puntos}>

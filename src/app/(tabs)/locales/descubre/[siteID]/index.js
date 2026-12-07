@@ -20,6 +20,7 @@ import { selectTouristSiteById } from "../../../../../store/slices/touristSitesS
 import { toggleFavorite } from "../../../../../store/slices/authSlice";
 import { useMedia } from "../../../../../hooks/useMedia";
 import CachedImage from "../../../../../components/CachedImage";
+import VisorDeFotos from "../../../../../components/VisorDeFotos";
 import { useTabBarInset } from "../../../../../hooks/useTabBarInset";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -78,6 +79,7 @@ export default function TouristSiteDetailScreen() {
   const isSaved = (authUser?.favoriteSites || []).includes(siteID);
 
   const [mapsConfirmVisible, setMapsConfirmVisible] = useState(false);
+  const [fotoAbierta, setFotoAbierta] = useState(false);
 
   const contentWidth = isMobile ? { width: "100%" } : { width: "100%", maxWidth: 720, alignSelf: "center" };
 
@@ -148,15 +150,26 @@ export default function TouristSiteDetailScreen() {
             {/* Imagen */}
             <View style={styles.imageWrapper}>
               {imageUrl ? (
-                <CachedImage
-                  source={{ uri: imageUrl }}
-                  style={styles.image}
-                  resizeMode="cover"
-                />
+                <Pressable
+                  onPress={() => setFotoAbierta(true)}
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel="Ver foto completa"
+                >
+                  <CachedImage
+                    source={{ uri: imageUrl }}
+                    style={styles.image}
+                    resizeMode="cover"
+                  />
+                </Pressable>
               ) : (
                 <View style={styles.imageFallback} />
               )}
             </View>
+            <VisorDeFotos
+              visible={fotoAbierta}
+              fotos={imageUrl ? [imageUrl] : []}
+              onClose={() => setFotoAbierta(false)}
+            />
 
             {/* Nombre */}
             <Text style={styles.name}>{site.siteName}</Text>

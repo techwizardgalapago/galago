@@ -23,6 +23,7 @@ import { fetchSchedulesByVenue } from "../../../../../store/slices/schedulesByVe
 import { toggleFavorite } from "../../../../../store/slices/authSlice";
 import { getVenueById } from "../../../../../services/venuesService";
 import CachedImage from "../../../../../components/CachedImage";
+import VisorDeFotos from "../../../../../components/VisorDeFotos";
 import Estrellas from "../../../../../components/Estrellas";
 import { ratingDeVenue, conteoDeVenue } from "../../../../../features/venues/rating";
 import {
@@ -174,6 +175,10 @@ export default function VenueDetailScreen() {
     const urls = parsed.map(getImageUrl).filter(Boolean);
     return urls.length ? urls : [null];
   }, [venue?.venueImage]);
+
+  // La foto abierta a pantalla completa, o null.
+  const [fotoAbierta, setFotoAbierta] = useState(null);
+  const fotosReales = images.filter(Boolean);
 
   const goNextImage = () => {
     const next = (imageIndex + 1) % images.length;
@@ -447,12 +452,18 @@ export default function VenueDetailScreen() {
             >
               {images.map((url, i) =>
                 url ? (
-                  <CachedImage
+                  <Pressable
                     key={i}
-                    source={{ uri: url }}
-                    style={styles.heroImage}
-                    resizeMode="cover"
-                  />
+                    onPress={() => setFotoAbierta(i)}
+                    accessibilityRole="imagebutton"
+                    accessibilityLabel={`Ver foto ${i + 1} completa`}
+                  >
+                    <CachedImage
+                      source={{ uri: url }}
+                      style={styles.heroImage}
+                      resizeMode="cover"
+                    />
+                  </Pressable>
                 ) : (
                   <View key={i} style={styles.heroPlaceholder} />
                 )
@@ -469,6 +480,13 @@ export default function VenueDetailScreen() {
               </Pressable>
             )}
           </View>
+
+          <VisorDeFotos
+            visible={fotoAbierta !== null}
+            fotos={fotosReales}
+            inicial={fotoAbierta ?? 0}
+            onClose={() => setFotoAbierta(null)}
+          />
 
           {/* Nombre y categoría */}
           <View style={styles.titleBlock}>
