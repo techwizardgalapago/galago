@@ -11,7 +11,7 @@
 // replace a un destino explicito.
 import { Text, Pressable, Platform } from "react-native";
 import { router } from "expo-router";
-import { renderRouter, screen, fireEvent } from "expo-router/testing-library";
+import { renderRouter, screen, fireEvent, act } from "expo-router/testing-library";
 
 import TabLayout from "../../src/app/(tabs)/_layout";
 import * as HoyLayout from "../../src/app/(tabs)/hoy-en-la-isla/_layout";
@@ -62,6 +62,13 @@ const rutas = {
 // navegacion es la misma en web.
 const describirEnNativo = Platform.OS === "web" ? describe.skip : describe;
 
+// Pila de una pestaña, por nombre de pantalla.
+const pila = (pestana) =>
+  screen
+    .getRouterState()
+    .routes[0].state.routes[0].state.routes.find((r) => r.name === pestana)
+    ?.state?.routes.map((r) => r.name);
+
 describirEnNativo("navegar entre pestañas", () => {
   it("tras ver el negocio de un evento y volver, Descubre muestra la lista", async () => {
     renderRouter(rutas, { initialUrl: "/hoy-en-la-isla/recEV" });
@@ -72,16 +79,46 @@ describirEnNativo("navegar entre pestañas", () => {
 
     fireEvent.press(screen.getByLabelText("Atras"));
     expect(await screen.findByText("Ficha del evento")).toBeTruthy();
+    expect(screen.getPathname()).toBe("/hoy-en-la-isla/recEV");
 
     // Tocar la pestaña Descubre en la barra, como el usuario. (Con
     // router.navigate a la ruta se pediria la lista explicitamente, y eso no
     // es lo que pasa al tocar la pestaña: ahi sale lo que quedo en su pila.)
     fireEvent.press(screen.getByText("Descubre"));
     expect(await screen.findByText("Lista de negocios")).toBeTruthy();
-    expect(screen.queryByText("Ficha del negocio")).toBeNull();
+    expect(screen.getPathname()).toBe("/locales");
+    expect(pila("locales")).toEqual(["index"]);
   });
 
-  it("al salir de una pestaña y volver, esta empieza por su portada", async () => {
+  it("tambien si Descubre ya tenia abierto otro negocio por su cuenta", async () => {
+    renderRouter(rutas, { initialUrl: "/locales/nocturna/recOTRO" });
+    expect(await screen.findByText("Ficha del negocio")).toBeTruthy();
+
+    act(() => router.navigate("/(tabs)/hoy-en-la-isla/recEV"));
+    expect(await screen.findByText("Ficha del evento")).toBeTruthy();
+    fireEvent.press(screen.getByLabelText("Ver negocio"));
+    await screen.findAllByText("Ficha del negocio");
+    fireEvent.press(screen.getAllByLabelText("Atras").at(-1));
+    expect(await screen.findByText("Ficha del evento")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("Descubre"));
+    expect(await screen.findByText("Lista de negocios")).toBeTruthy();
+    expect(pila("locales")).toEqual(["index"]);
+  });
+
+  it("el atras del sistema en el negocio vuelve al evento, que sigue alli", async () => {
+    renderRouter(rutas, { initialUrl: "/hoy-en-la-isla/recEV" });
+    expect(await screen.findByText("Ficha del evento")).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText("Ver negocio"));
+    expect(await screen.findByText("Ficha del negocio")).toBeTruthy();
+
+    act(() => router.back());
+    expect(screen.getPathname()).toBe("/hoy-en-la-isla/recEV");
+    expect(pila("hoy-en-la-isla")).toEqual(["index", "[eventID]/index"]);
+  });
+
+  it("lo abierto dentro de la propia pestaña se recuerda al cambiar de pestaña", async () => {
     renderRouter(rutas, { initialUrl: "/locales/nocturna/recBAR" });
     expect(await screen.findByText("Ficha del negocio")).toBeTruthy();
 
@@ -89,7 +126,7 @@ describirEnNativo("navegar entre pestañas", () => {
     expect(await screen.findByText("Portada del perfil")).toBeTruthy();
 
     fireEvent.press(screen.getByText("Descubre"));
-    expect(await screen.findByText("Lista de negocios")).toBeTruthy();
-    expect(screen.queryByText("Ficha del negocio")).toBeNull();
+    expect(screen.getPathname()).toBe("/locales/nocturna/recBAR");
+    expect(pila("locales")).toEqual(["index", "[category]/[venueID]/index"]);
   });
 });

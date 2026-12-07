@@ -15,41 +15,42 @@ const icono = (base) => {
   return IconoPestana;
 };
 
-// Al salir de una pestaña, su pila se queda solo con la portada: al volver a
-// ella se empieza por la portada y no por lo ultimo que se dejo abierto.
-//
-// El caso que lo pedia: desde un evento (pestaña Hoy) se abre el local que lo
-// organiza, que vive en Descubre. La pila de Descubre nacia solo con ese
-// local, sin la lista debajo. Al volver al evento y tocar Descubre salia otra
-// vez el local, y su 'atras' devolvia al evento.
-//
-// No basta popToTopOnBlur de react-navigation: vuelve a la PRIMERA pantalla
-// de la pila, que en ese caso es el local, y ademas no hace nada mientras la
-// pila no se ha tocado tras abrir la app desde un enlace (en web, siempre).
-//
-// Las pantallas vuelven con destinos explicitos (backHref), no con el
-// historial, asi que vaciar la pila al salir no rompe ningun 'atras'. Si la
-// portada ya estaba en el fondo se conserva la misma, con su scroll y su
-// busqueda.
-const portadaAlSalir = ({ navigation, route }) => ({
-  blur: () => {
-    const pestanas = navigation.getState();
-    const i = pestanas?.routes.findIndex((r) => r.key === route.key) ?? -1;
-    // Si sigue siendo la pestaña activa no se ha salido de ella: se ha tapado
-    // con algo de fuera de las pestañas.
-    if (i < 0 || i === pestanas.index) return;
+// Valores de 'from' de las pantallas que se abren desde OTRA pestaña: el local
+// que organiza un evento (Hoy -> Descubre) y lo guardado en el perfil
+// (Perfil -> Hoy / Descubre). Esas pantallas vuelven a su origen con
+// router.replace, pero se quedan en la pila de la pestaña donde viven.
+const DESDE_OTRA_PESTANA = new Set(["evento", "perfil"]);
 
-    const pila = pestanas.routes[i].state;
+// Al tocar una pestaña, si su pila tiene una pantalla que se abrio desde otra
+// pestaña, o no empieza por la portada, se deja solo con la portada.
+//
+// El caso que lo pedia: desde un evento se abre el local que lo organiza, que
+// vive en Descubre. Se vuelve al evento y se toca Descubre: salia otra vez el
+// local, y su 'atras' devolvia al evento, en vez de la lista de locales.
+//
+// Se limpia la pestaña a la que se ENTRA, no la que se deja: la que se deja
+// conserva lo que habia (el evento sigue debajo para el 'atras' del sistema).
+// Y lo que se abrio dentro de la propia pestaña se respeta: Descubre recuerda
+// el local que estabas viendo si vas a Perfil y vuelves.
+//
+// Si la portada ya estaba en el fondo se conserva la misma, con su scroll y su
+// busqueda.
+const portadaSiVieneDeFuera = ({ navigation, route }) => ({
+  tabPress: () => {
+    const pestanas = navigation.getState();
+    const pila = pestanas?.routes.find((r) => r.key === route.key)?.state;
     if (!pila?.routes?.length) return;
+
     const [primera] = pila.routes;
-    if (pila.routes.length === 1 && primera.name === "index") return;
+    const vieneDeFuera = pila.routes.some((r) => DESDE_OTRA_PESTANA.has(r.params?.from));
+    if (primera.name === "index" && !vieneDeFuera) return;
 
     const portada = primera.name === "index" ? primera : { name: "index" };
     navigation.dispatch({
       ...CommonActions.reset({
         ...pestanas,
-        routes: pestanas.routes.map((r, j) =>
-          j === i ? { ...r, state: { routes: [portada] } } : r
+        routes: pestanas.routes.map((r) =>
+          r.key === route.key ? { ...r, state: { routes: [portada] } } : r
         ),
       }),
       target: pestanas.key,
@@ -62,7 +63,11 @@ export default function TabLayout() {
 
   return (
     <Tabs
-      screenListeners={portadaAlSalir}
+      screenListeners={portadaSiVieneDeFuera}
+      // El 'atras' del sistema (Android) en la primera pantalla de una
+      // pestaña vuelve a la pestaña de la que se venia, no siempre a Hoy: del
+      // local abierto desde un evento, al evento.
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarStyle: styles.tabBar,
