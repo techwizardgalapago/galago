@@ -6,8 +6,13 @@
 //
 // Ampliar con dos dedos solo funciona en iPhone: lo da el ScrollView de iOS
 // sin librerias. En Android haria falta una de gestos y no esta instalada.
+//
+// Detras de cada foto va un recuadro blanco del tamano exacto en que se ve:
+// un PNG sin fondo se veria negro sobre negro. En una foto opaca el blanco
+// queda tapado, asi que no hace falta saber si la imagen tiene transparencia.
 import { useEffect, useRef, useState } from 'react';
 import {
+  Image,
   Modal,
   View,
   Text,
@@ -21,6 +26,47 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import CachedImage from './CachedImage';
+
+// Una foto ajustada a la pantalla sin recortar, con el blanco detras. Hasta
+// saber sus medidas se pinta sin el recuadro, a pantalla completa.
+function FotoAjustada({ url, ancho, alto, etiqueta }) {
+  const [medidas, setMedidas] = useState(null);
+
+  useEffect(() => {
+    let vivo = true;
+    // Si no se pueden leer las medidas, la foto se ve igual, sin el blanco.
+    try {
+      Image.getSize(
+        url,
+        (w, h) => {
+          if (vivo && w > 0 && h > 0) setMedidas({ w, h });
+        },
+        () => {}
+      );
+    } catch {
+      // Se queda sin recuadro.
+    }
+    return () => {
+      vivo = false;
+    };
+  }, [url]);
+
+  const escala = medidas ? Math.min(ancho / medidas.w, alto / medidas.h) : 1;
+  const caja = medidas
+    ? { width: medidas.w * escala, height: medidas.h * escala, backgroundColor: '#FFFFFF' }
+    : { width: ancho, height: alto };
+
+  return (
+    <View style={caja} testID="foto-ajustada">
+      <CachedImage
+        source={{ uri: url }}
+        style={styles.llena}
+        resizeMode="contain"
+        accessibilityLabel={etiqueta}
+      />
+    </View>
+  );
+}
 
 // `fotos`: lista de URLs. `inicial`: la que se toco.
 export default function VisorDeFotos({ visible, fotos = [], inicial = 0, onClose }) {
@@ -94,11 +140,11 @@ export default function VisorDeFotos({ visible, fotos = [], inicial = 0, onClose
               showsHorizontalScrollIndicator={false}
               showsVerticalScrollIndicator={false}
             >
-              <CachedImage
-                source={{ uri: url }}
-                style={{ width, height }}
-                resizeMode="contain"
-                accessibilityLabel={`Foto ${i + 1} de ${fotos.length}`}
+              <FotoAjustada
+                url={url}
+                ancho={width}
+                alto={height}
+                etiqueta={`Foto ${i + 1} de ${fotos.length}`}
               />
             </ScrollView>
           ))}
@@ -148,6 +194,10 @@ const styles = StyleSheet.create({
   fondo: {
     flex: 1,
     backgroundColor: '#000000',
+  },
+  llena: {
+    width: '100%',
+    height: '100%',
   },
   pagina: {
     flexGrow: 1,

@@ -13,6 +13,15 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
+// jest-expo simula Image.getSize a la antigua (con callback) y RN 0.79 lo
+// llama esperando una promesa; aqui se simula directamente.
+beforeEach(() => {
+  jest
+    .spyOn(require("react-native").Image, "getSize")
+    .mockImplementation((_url, ok) => ok(320, 240));
+});
+afterEach(() => jest.restoreAllMocks());
+
 const FOTOS = [
   { url: "https://cdn/1.jpg", filename: "1.jpg" },
   { url: "https://cdn/2.jpg", filename: "2.jpg" },
@@ -45,5 +54,25 @@ describe("visor de fotos", () => {
     expect(screen.queryByText("1 / 1")).toBeNull();
     expect(screen.queryByLabelText("Foto siguiente")).toBeNull();
     expect(screen.getByLabelText("Cerrar")).toBeTruthy();
+  });
+});
+
+describe("fondo de las fotos sin fondo", () => {
+  const { Image } = require("react-native");
+
+  it("pone un recuadro blanco del tamano en que se ve la foto", () => {
+    // Una foto apaisada 2000x1000 en una pantalla de 750x1334 (la de jest).
+    jest
+      .spyOn(Image, "getSize")
+      .mockImplementation((_url, ok) => ok(2000, 1000));
+    render(<VisorDeFotos visible fotos={["https://cdn/logo.png"]} onClose={() => {}} />);
+
+    const caja = screen.getByTestId("foto-ajustada");
+    const estilo = Array.isArray(caja.props.style)
+      ? Object.assign({}, ...caja.props.style)
+      : caja.props.style;
+    expect(estilo.backgroundColor).toBe("#FFFFFF");
+    // Cabe de ancho: ocupa todo el ancho y la mitad de eso de alto.
+    expect(estilo.height).toBeCloseTo(estilo.width / 2);
   });
 });
