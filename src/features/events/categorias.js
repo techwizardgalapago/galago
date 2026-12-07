@@ -6,6 +6,11 @@
 // gente publique, y que no hay ninguna lista fija contra la que validar. De
 // ahi que todo aqui trabaje con el texto tal cual llega y compare normalizado.
 
+import { IDIOMA_APP } from "../idioma";
+
+// Se reexporta: hay codigo que lo toma de aqui.
+export { IDIOMA_APP };
+
 export const PALETA = ["#ED8924", "#EA78BF", "#904CCC", "#009CAD"];
 
 // Los tags que se ofrecen al crear o editar un evento. Son los valores que se
@@ -25,9 +30,6 @@ export const EVENT_TAGS = [
   "Other",
 ];
 
-// Idioma en que la app muestra los textos. Hoy siempre espanol; cuando se
-// pueda elegir idioma, saldra de los ajustes de la persona.
-export const IDIOMA_APP = "es";
 
 // Traduccion de cada tag guardado en Airtable al idioma de la app. La clave
 // va normalizada (sin tildes, minusculas) para que 'Live music' o

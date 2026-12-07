@@ -292,3 +292,18 @@ describe("tags en el idioma de la app", () => {
     expect(nombreDeTag("#Regeneración")).toBe("Regeneración");
   });
 });
+
+describe("motivos de viaje del perfil", () => {
+  const { opcionesDeMotivo, nombreDeMotivo, MOTIVOS_VIAJE } = require("../../src/features/users/motivosViaje");
+
+  it("se ven en espanol y se guarda el valor en ingles de Airtable", () => {
+    expect(opcionesDeMotivo()).toContainEqual({ label: "Residente local", value: "Local Resident" });
+    expect(opcionesDeMotivo("en")).toContainEqual({ label: "Local Resident", value: "Local Resident" });
+    MOTIVOS_VIAJE.forEach((m) => expect(m.es).toBeTruthy());
+  });
+
+  it("un valor que no esta en la lista se ve tal cual", () => {
+    expect(nombreDeMotivo("Scientific Research")).toBe("Investigación científica");
+    expect(nombreDeMotivo("Otro motivo")).toBe("Otro motivo");
+  });
+});

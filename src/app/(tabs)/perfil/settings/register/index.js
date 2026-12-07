@@ -26,6 +26,7 @@ import {
   EXPLORER_ROLE,
   DEFAULT_USER_ROLE,
 } from '../../../../../features/users/roles';
+import { opcionesDeMotivo } from '../../../../../features/users/motivosViaje';
 import { updateUser, upsertUsersFromAPI } from '../../../../../store/slices/userSlice';
 import { fetchMe, setAuthUserPatch } from '../../../../../store/slices/authSlice';
 import { splitFullName, joinFullName } from '../../../../../features/users/profileComplition';
@@ -41,16 +42,8 @@ const GENDER_OPTIONS = [
   'Utilizo otra palabra para definirme'
 ];
 
-const TRAVEL_REASONS = [
-  'Holidays & Leisure',
-  'Scientific Research',
-  'Conservation & Environmental Management',
-  'Educational Programs',
-  'Tourism Industry Work',
-  'Volunteer & Nonprofit Work',
-  'Arts & Cultural Projects',
-  'Local Resident'
-];
+// Se guardan en ingles (las opciones de Airtable) y se ven en espanol.
+const TRAVEL_REASONS = opcionesDeMotivo();
 
 export default function RegisterProfileScreen() {
   const tabBarInset = useTabBarInset();
@@ -142,7 +135,7 @@ export default function RegisterProfileScreen() {
     if (!form.userEmail.trim() || !/\S+@\S+\.\S+/.test(form.userEmail))
       errs.push('Valid email required');
     if (!form.countryOfOrigin) errs.push('Country is required');
-    if (!form.reasonForTravel) errs.push('Reason for travel is required');
+    if (!form.reasonForTravel) errs.push('Selecciona el motivo del viaje');
     if (!form.genero) errs.push('Gender is required');  // <-- NEW VALIDATION
 
     setError(errs[0] || '');
@@ -305,7 +298,7 @@ export default function RegisterProfileScreen() {
                   value={form.reasonForTravel}
                   onChange={(v) => setForm(f => ({ ...f, reasonForTravel: v }))}
                   options={TRAVEL_REASONS}
-                  placeholder="Select reason"
+                  placeholder="Selecciona un motivo"
                   style={styles.select}
                 />
               </View>
