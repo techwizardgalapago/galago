@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router";
+import { CommonActions } from "@react-navigation/native";
 import { Platform, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
@@ -14,11 +15,54 @@ const icono = (base) => {
   return IconoPestana;
 };
 
+// Al salir de una pestaña, su pila se queda solo con la portada: al volver a
+// ella se empieza por la portada y no por lo ultimo que se dejo abierto.
+//
+// El caso que lo pedia: desde un evento (pestaña Hoy) se abre el local que lo
+// organiza, que vive en Descubre. La pila de Descubre nacia solo con ese
+// local, sin la lista debajo. Al volver al evento y tocar Descubre salia otra
+// vez el local, y su 'atras' devolvia al evento.
+//
+// No basta popToTopOnBlur de react-navigation: vuelve a la PRIMERA pantalla
+// de la pila, que en ese caso es el local, y ademas no hace nada mientras la
+// pila no se ha tocado tras abrir la app desde un enlace (en web, siempre).
+//
+// Las pantallas vuelven con destinos explicitos (backHref), no con el
+// historial, asi que vaciar la pila al salir no rompe ningun 'atras'. Si la
+// portada ya estaba en el fondo se conserva la misma, con su scroll y su
+// busqueda.
+const portadaAlSalir = ({ navigation, route }) => ({
+  blur: () => {
+    const pestanas = navigation.getState();
+    const i = pestanas?.routes.findIndex((r) => r.key === route.key) ?? -1;
+    // Si sigue siendo la pestaña activa no se ha salido de ella: se ha tapado
+    // con algo de fuera de las pestañas.
+    if (i < 0 || i === pestanas.index) return;
+
+    const pila = pestanas.routes[i].state;
+    if (!pila?.routes?.length) return;
+    const [primera] = pila.routes;
+    if (pila.routes.length === 1 && primera.name === "index") return;
+
+    const portada = primera.name === "index" ? primera : { name: "index" };
+    navigation.dispatch({
+      ...CommonActions.reset({
+        ...pestanas,
+        routes: pestanas.routes.map((r, j) =>
+          j === i ? { ...r, state: { routes: [portada] } } : r
+        ),
+      }),
+      target: pestanas.key,
+    });
+  },
+});
+
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
 
   return (
     <Tabs
+      screenListeners={portadaAlSalir}
       screenOptions={{
         headerShown: false,
         tabBarStyle: styles.tabBar,
