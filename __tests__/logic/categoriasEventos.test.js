@@ -307,3 +307,21 @@ describe("motivos de viaje del perfil", () => {
     expect(nombreDeMotivo("Otro motivo")).toBe("Otro motivo");
   });
 });
+
+describe("paises del perfil", () => {
+  const { COUNTRIES, nombreDePais, opcionesDePais } = require("../../src/utils/countries");
+
+  it("todos tienen nombre en espanol y se guarda el ingles", () => {
+    COUNTRIES.forEach((p) => expect(nombreDePais(p)).toBeTruthy());
+    expect(nombreDePais("United States")).toBe("Estados Unidos");
+    expect(nombreDePais("Turkey")).toBe("Turquía");
+    expect(opcionesDePais()).toContainEqual({ label: "Alemania", value: "Germany" });
+    expect(opcionesDePais()).toHaveLength(COUNTRIES.length);
+  });
+
+  it("van en orden alfabetico del nombre que se ve", () => {
+    const etiquetas = opcionesDePais().map((o) => o.label);
+    expect(etiquetas).toEqual([...etiquetas].sort((a, b) => a.localeCompare(b, "es")));
+    expect(nombreDePais("Germany", "en")).toBe("Germany");
+  });
+});

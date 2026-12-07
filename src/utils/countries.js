@@ -1,3 +1,6 @@
+import { PAISES_ES } from "./paisesEs";
+import { IDIOMA_APP } from "../features/idioma";
+
 export const COUNTRIES = [
     "Afghanistan",
     "Åland Islands",
@@ -249,3 +252,16 @@ export const COUNTRIES = [
     "Zambia",
     "Zimbabwe"
 ]
+
+// El nombre de un pais en el idioma de la app. Lo que se guarda es el nombre
+// en ingles (las opciones de Airtable); uno sin traduccion se ve tal cual.
+export const nombreDePais = (pais, idioma = IDIOMA_APP) =>
+  idioma === "es" ? PAISES_ES[pais] || pais || "" : pais || "";
+
+// Opciones para el Select: se ve el nombre traducido, se guarda el ingles, y
+// van en orden alfabetico del idioma que se ve.
+export const opcionesDePais = (idioma = IDIOMA_APP) =>
+  COUNTRIES.map((pais) => ({ label: nombreDePais(pais, idioma), value: pais })).sort(
+    (a, b) => a.label.localeCompare(b.label, idioma)
+  );
+

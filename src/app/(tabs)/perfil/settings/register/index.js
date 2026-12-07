@@ -20,7 +20,7 @@ import Input from '../../../../../components/Input';
 import Select from '../../../../../components/Select';
 import { Ionicons } from '@expo/vector-icons';
 
-import { COUNTRIES } from '../../../../../utils/countries';
+import { opcionesDePais } from '../../../../../utils/countries';
 import {
   CURATOR_ROLE,
   EXPLORER_ROLE,
@@ -42,8 +42,10 @@ const GENDER_OPTIONS = [
   'Utilizo otra palabra para definirme'
 ];
 
-// Se guardan en ingles (las opciones de Airtable) y se ven en espanol.
+// Motivos y paises se guardan en ingles (las opciones de Airtable) y se ven
+// en espanol.
 const TRAVEL_REASONS = opcionesDeMotivo();
+const COUNTRY_OPTIONS = opcionesDePais();
 
 export default function RegisterProfileScreen() {
   const tabBarInset = useTabBarInset();
@@ -72,7 +74,7 @@ export default function RegisterProfileScreen() {
   };
 
   const formatDisplayDate = (value) => {
-    if (!value) return 'DD/MM/YYYY';
+    if (!value) return 'DD/MM/AAAA';
     const date = parseDate(value);
     if (!date) return value;
     const day = `${date.getDate()}`.padStart(2, '0');
@@ -131,12 +133,12 @@ export default function RegisterProfileScreen() {
   // ------------------------------------------------
   const validate = () => {
     const errs = [];
-    if (!form.fullName.trim()) errs.push('Name is required');
+    if (!form.fullName.trim()) errs.push('Escribe tu nombre y apellido');
     if (!form.userEmail.trim() || !/\S+@\S+\.\S+/.test(form.userEmail))
-      errs.push('Valid email required');
-    if (!form.countryOfOrigin) errs.push('Country is required');
+      errs.push('Escribe un correo electrónico válido');
+    if (!form.countryOfOrigin) errs.push('Selecciona tu país de origen');
     if (!form.reasonForTravel) errs.push('Selecciona el motivo del viaje');
-    if (!form.genero) errs.push('Gender is required');  // <-- NEW VALIDATION
+    if (!form.genero) errs.push('Selecciona tu género');
 
     setError(errs[0] || '');
     return errs.length === 0;
@@ -193,7 +195,7 @@ export default function RegisterProfileScreen() {
       router.replace('/');
     } catch (e) {
       console.error('Save profile failed', e);
-      setError('Could not save. Try again.');
+      setError('No se pudo guardar. Inténtalo de nuevo.');
     } finally {
       setSaving(false);
     }
@@ -288,8 +290,8 @@ export default function RegisterProfileScreen() {
                 <Select
                   value={form.countryOfOrigin}
                   onChange={(v) => setForm(f => ({ ...f, countryOfOrigin: v }))}
-                  options={COUNTRIES}
-                  placeholder="Select your country"
+                  options={COUNTRY_OPTIONS}
+                  placeholder="Selecciona tu país"
                   style={styles.select}
                 />
 
@@ -340,6 +342,8 @@ export default function RegisterProfileScreen() {
                 value={parseDate(form.dateOfBirth) || new Date()}
                 mode="date"
                 display="spinner"
+                // Sin esto los meses salen en el idioma del telefono.
+                locale="es-ES"
                 onChange={(_, selected) => {
                   if (selected) updateDate(selected);
                 }}
