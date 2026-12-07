@@ -162,3 +162,56 @@ describe("abrir el lugar de un evento en Google Maps", () => {
     expect(urlDeMapsDelEvento(null)).toBe("");
   });
 });
+
+describe("evento creado sin negocio, por una persona", () => {
+  const {
+    ORGANIZA_PERSONA,
+    organizadorDelEvento,
+    esEventoMio,
+    lugarInicial,
+    lugarDesdeEvento,
+    camposDelLugar,
+    nombreDelOrganizador,
+  } = require("../../src/utils/lugarEvento");
+
+  // Una persona organiza algo en el bar de otro.
+  const eventoDePersona = { eventUsers: ["recYO"], eventVenueID: ["recBAR"] };
+
+  it("el bar donde se celebra no pasa por organizador", () => {
+    expect(organizadorDelEvento(eventoDePersona)).toBeNull();
+    expect(esEventoMio(eventoDePersona, { userID: "recYO", venueIDs: [] })).toBe(true);
+    expect(esEventoMio(eventoDePersona, { userID: "recDUENO", venueIDs: ["recBAR"] })).toBe(false);
+    // Los de negocio siguen igual, tambien los viejos sin organizador.
+    expect(esEventoMio({ eventVenueID: ["recBAR"] }, { userID: "recDUENO", venueIDs: ["recBAR"] })).toBe(true);
+  });
+
+  it("quien no tiene negocios organiza como persona; con negocios elige", () => {
+    expect(lugarInicial({ myVenues: [] }).organizadorID).toBe(ORGANIZA_PERSONA);
+    expect(lugarInicial({ myVenues: [bar, parque] }).organizadorID).toBe("");
+    expect(lugarDesdeEvento(eventoDePersona).organizadorID).toBe(ORGANIZA_PERSONA);
+  });
+
+  it("guarda a la persona en eventUsers y, al editar, quita el negocio", async () => {
+    const lugar = { ...aMano, organizadorID: ORGANIZA_PERSONA, venueID: "recBAR" };
+    expect(await camposDelLugar(lugar, { userID: "recYO" })).toEqual({
+      eventUsers: ["recYO"],
+      eventVenueID: ["recBAR"],
+    });
+    expect(await camposDelLugar(lugar, { userID: "recYO", limpiar: true })).toMatchObject({
+      eventUsers: ["recYO"],
+      eventOrganizerVenueID: [],
+    });
+    await expect(camposDelLugar(lugar)).rejects.toThrow(/Inicia sesión/);
+  });
+
+  it("al pasar a un negocio, al editar se quita la persona", async () => {
+    const campos = await camposDelLugar({ ...aMano, venueID: "recBAR" }, { userID: "recYO", limpiar: true });
+    expect(campos).toMatchObject({ eventOrganizerVenueID: ["recBAR"], eventUsers: [] });
+  });
+
+  it("'Organiza' muestra el nombre de la persona o del negocio", () => {
+    expect(nombreDelOrganizador({ organizadorID: ORGANIZA_PERSONA }, { nombrePersona: " Ana Pérez " })).toBe("Ana Pérez");
+    expect(nombreDelOrganizador({ organizadorID: "recBAR" }, { myVenues: [bar] })).toBe("Bar");
+    expect(nombreDelOrganizador({ organizadorID: ORGANIZA_PERSONA }, {})).toBeUndefined();
+  });
+});

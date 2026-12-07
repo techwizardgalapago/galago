@@ -1,5 +1,5 @@
 // src/app/(tabs)/perfil/negocios/eventos/crear/index.js
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   View,
@@ -18,6 +18,7 @@ import AuthBackground from '../../../../../../components/auth/AuthBackground';
 import AuthCard from '../../../../../../components/auth/AuthCard';
 import AuthButton from '../../../../../../components/auth/AuthButton';
 import AuthInput from '../../../../../../components/auth/AuthInput';
+import { joinFullName } from '../../../../../../features/users/profileComplition';
 import LugarDelEvento from '../../../../../../components/eventos/LugarDelEvento';
 import { useMedia } from '../../../../../../hooks/useMedia';
 
@@ -37,6 +38,7 @@ import {
   lugarInicial,
   validarLugar,
   camposDelLugar,
+  nombreDelOrganizador,
 } from '../../../../../../utils/lugarEvento';
 
 const MAX_IMAGENES = 6;
@@ -89,7 +91,12 @@ export default function CrearEventoScreen() {
   const isDesktopLayout = isDesktop || isWide;
 
   const allVenues = useSelector((s) => s.venues?.list || []);
-  const uid = useSelector((s) => s.auth?.user?.userID);
+  const authUser = useSelector((s) => s.auth?.user);
+  const uid = authUser?.userID;
+  // Nombre de quien rellena el formulario: es quien organiza si el evento se
+  // crea sin negocio.
+  const nombrePersona =
+    authUser?.fullName || joinFullName(authUser?.firstName, authUser?.lastName) || '';
   const myVenues = useMemo(() => {
     if (!uid) return [];
     return allVenues.filter((v) => {
@@ -98,15 +105,21 @@ export default function CrearEventoScreen() {
     });
   }, [allVenues, uid]);
 
-  // Quien organiza y donde es. Se arma una vez: si los negocios llegan tarde
-  // del servidor, el efecto de abajo rellena lo que haya quedado vacio.
-  const [lugar, setLugar] = useState(() => lugarInicial({ preselectedVenueID, myVenues }));
+  // Quien organiza y donde es. Mientras no llegan los negocios del servidor,
+  // `lugarInicial` da "sin negocio" (es lo unico posible sin negocios). Cuando
+  // llegan, el efecto de abajo pone el que toca, salvo que la persona ya haya
+  // elegido organizador a mano.
+  const [lugar, setLugarEstado] = useState(() => lugarInicial({ preselectedVenueID, myVenues }));
+  const organizadorElegido = useRef(false);
+  const setLugar = (nuevo) => {
+    if (nuevo.organizadorID !== lugar.organizadorID) organizadorElegido.current = true;
+    setLugarEstado(nuevo);
+  };
   useEffect(() => {
-    if (!myVenues.length) return;
-    setLugar((previo) => {
-      if (previo.organizadorID) return previo;
+    if (!myVenues.length || organizadorElegido.current) return;
+    setLugarEstado((previo) => {
       const inicial = lugarInicial({ preselectedVenueID, myVenues });
-      if (!inicial.organizadorID) return previo;
+      if (inicial.organizadorID === previo.organizadorID) return previo;
       // Si ya eligio lugar, se respeta (y con el, su isla).
       return previo.venueID
         ? { ...previo, organizadorID: inicial.organizadorID }
@@ -205,22 +218,19 @@ export default function CrearEventoScreen() {
     if (!validate()) return;
     setSaving(true);
     try {
-      const organizadorVenue = myVenues.find((v) => v.venueID === lugar.organizadorID);
-
       const fields = {
         eventName: form.eventName.trim(),
         eventDescription: form.eventDescription.trim(),
-        ...(await camposDelLugar(lugar)),
+        ...(await camposDelLugar(lugar, { userID: uid })),
         startTime: startDate.toISOString(),
         endTime: endDate.toISOString(),
         eventPrice: form.eventPrice ? Number(form.eventPrice) : 0,
         eventCapacity: form.eventCapacity ? Number(form.eventCapacity) : undefined,
         eventTags: selectedTags.length ? selectedTags : undefined,
         TelOrganizador: form.telOrganizador.trim() || undefined,
-        // Organiza el negocio, no la persona que rellena el formulario. El dia
-        // que alguien ajeno al local pueda publicar un evento en el, aqui ira
-        // el nombre de quien lo organiza y no el del negocio.
-        organizador: organizadorVenue?.venueName?.trim() || undefined,
+        // El nombre del negocio que organiza o, si se crea sin negocio, el de
+        // la persona que rellena el formulario.
+        organizador: nombreDelOrganizador(lugar, { myVenues, nombrePersona }),
       };
 
       const eventResp = await createEvent(fields);
@@ -330,6 +340,7 @@ export default function CrearEventoScreen() {
         onChange={setLugar}
         venues={allVenues}
         myVenues={myVenues}
+        nombrePersona={nombrePersona}
       />
       <Text style={{ fontSize: 14, color: '#1B2222' }}>Inicio:</Text>
       {Platform.OS === 'web' ? (

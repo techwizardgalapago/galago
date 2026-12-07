@@ -117,7 +117,7 @@ const REFERENCIAS_ISLA = [
 const sinTildes = (texto) =>
   String(texto ?? '')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
 // Punto de referencia a partir de la isla del formulario ("Isla Santa Cruz",

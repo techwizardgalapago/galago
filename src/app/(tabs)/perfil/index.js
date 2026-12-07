@@ -14,6 +14,7 @@ import PlaceCard from "../../../components/profile/PlaceCard";
 import ProfileActionsSheet from "../../../components/profile/ProfileActionsSheet";
 import AvatarPicker from "../../../components/profile/AvatarPicker";
 import { joinFullName } from "../../../features/users/profileComplition";
+import { isCurator } from "../../../features/users/roles";
 import { claveDeAvatar } from "../../../features/users/avatares";
 import { setAvatar } from "../../../store/slices/authSlice";
 import { getVenueById } from "../../../services/venuesService";
@@ -176,7 +177,9 @@ export default function PerfilScreen() {
                 style={styles.button}
               />
               <AuthButton
-                label="Mis Negocios"
+                // Solo quien gestiona negocios los tiene; el resto entra a
+                // la misma pantalla a ver los eventos que organiza.
+                label={isCurator(user) ? "Mis Negocios" : "Mis Eventos"}
                 variant="outline"
                 onPress={() => router.push("/(tabs)/perfil/negocios")}
                 style={styles.button}

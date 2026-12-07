@@ -52,6 +52,8 @@ const imageToText = (valor) => {
 // negocios y al editarlo se perdia la direccion escrita.
 const COLUMNAS_LUGAR = [
   ["eventOrganizerVenueID", "TEXT"],
+  // La persona que organiza cuando el evento se crea sin negocio.
+  ["eventUsers", "TEXT"],
   ["islaEvento", "TEXT"],
   ["lugarNombre", "TEXT"],
   ["lugarDireccion", "TEXT"],
@@ -174,6 +176,7 @@ const mapEventFromAPI = (ev) => {
       ? source?.eventPrice
       : null,
     eventOrganizerVenueID: firstOrNull(source?.eventOrganizerVenueID),
+    eventUsers: firstOrNull(source?.eventUsers),
     islaEvento: source?.islaEvento ?? null,
     lugarNombre: source?.lugarNombre ?? null,
     lugarDireccion: source?.lugarDireccion ?? null,

@@ -100,6 +100,7 @@ export function sanitizeEvent(e) {
     endTime: toNull(e.endTime),
     eventVenueID: asRecordIds(e.eventVenueID),
     eventOrganizerVenueID: asRecordIds(e.eventOrganizerVenueID),
+    eventUsers: asRecordIds(e.eventUsers),
     islaEvento: toNull(e.islaEvento),
     lugarNombre: toNull(e.lugarNombre),
     lugarDireccion: toNull(e.lugarDireccion),

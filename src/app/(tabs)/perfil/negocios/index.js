@@ -29,7 +29,7 @@ import { fetchEventsRemote } from '../../../../store/slices/eventsSlice';
 import { useTabBarInset } from "../../../../hooks/useTabBarInset";
 import { isCurator } from '../../../../features/users/roles';
 import { ratingDeVenue, conteoDeVenue } from '../../../../features/venues/rating';
-import { organizadorDelEvento } from '../../../../utils/lugarEvento';
+import { esEventoMio } from '../../../../utils/lugarEvento';
 
 const isWeb = Platform.OS === 'web';
 
@@ -50,10 +50,10 @@ const blurActive = () => {
   if (el && typeof el.blur === 'function') el.blur();
 };
 
-const Header = () => (
+const Header = ({ titulo }) => (
   <View style={{ alignItems: 'center', flexDirection: 'row', paddingHorizontal: 30 }}>
     <Text style={{ fontSize: 20, fontWeight: '500', color: '#1B2222', flex: 1 }}>
-      Gestiona Tus Negocios
+      {titulo}
     </Text>
     <Pressable
       onPress={() => router.push('/(tabs)/perfil')}
@@ -171,13 +171,16 @@ export default function MisNegociosScreen() {
 
   const myEvents = useMemo(
     () =>
-      // Los que organizan mis negocios, sean en el local o en otro lugar.
-      allEvents.filter((ev) => myVenueIds.includes(organizadorDelEvento(ev))),
-    [allEvents, myVenueIds]
+      // Los que organizo yo, sin negocio, y los de mis negocios, sean en el
+      // local o en otro lugar.
+      allEvents.filter((ev) => esEventoMio(ev, { userID, venueIDs: myVenueIds })),
+    [allEvents, myVenueIds, userID]
   );
 
   const isLoading = status === 'loading';
-  const isEmpty = !isLoading && myVenues.length === 0;
+  // Quien no gestiona negocios entra aqui a ver sus eventos: no se le habla
+  // de negocios que no puede tener.
+  const sinNegocios = !isLoading && myVenues.length === 0;
 
   return (
     <AuthBackground>
@@ -202,7 +205,7 @@ export default function MisNegociosScreen() {
           }}
         >
           <View style={{ gap: 50, paddingBottom: 24 }}>
-            <Header />
+            <Header titulo={puedeRegistrarNegocio ? 'Gestiona Tus Negocios' : 'Mis Eventos'} />
 
             {isLoading && (
               <View style={{ paddingHorizontal: 30 }}>
@@ -210,14 +213,15 @@ export default function MisNegociosScreen() {
               </View>
             )}
 
-            {isEmpty ? (
-              <View style={{ paddingHorizontal: 30 }}>
-                <Text style={{ opacity: 0.6 }}>
-                  Aún no tienes negocios registrados.
-                </Text>
-              </View>
-            ) : (
-              <View style={{ gap: 28 }}>
+            <View style={{ gap: 28 }}>
+              {sinNegocios && puedeRegistrarNegocio ? (
+                <View style={{ paddingHorizontal: 30 }}>
+                  <Text style={{ opacity: 0.6 }}>
+                    Aún no tienes negocios registrados.
+                  </Text>
+                </View>
+              ) : null}
+              {myVenues.length ? (
                 <View style={{ gap: 18 }}>
                   {myVenues.map((item) => (
                     <Pressable
@@ -253,6 +257,7 @@ export default function MisNegociosScreen() {
                     </Pressable>
                   ))}
                 </View>
+              ) : null}
                 <View style={{ paddingHorizontal: 30 }}>
                   <Text style={{ fontSize: 20, fontWeight: '500', color: '#1B2222' }}>
                     Eventos Organizados Por Ti
@@ -280,8 +285,7 @@ export default function MisNegociosScreen() {
                     </Pressable>
                   ))
                 )}
-              </View>
-            )}
+            </View>
 
             <View
               style={{

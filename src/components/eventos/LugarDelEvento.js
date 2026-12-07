@@ -11,6 +11,7 @@ import AuthInput from '../auth/AuthInput';
 import {
   ISLAS_EVENTO,
   LUGAR_A_MANO,
+  ORGANIZA_PERSONA,
   normalizar,
   venueEnIsla,
 } from '../../utils/lugarEvento';
@@ -21,13 +22,26 @@ const MAX_RESULTADOS = 8;
 
 const tipoDeLugar = (venue) => (venue?.negocio ? 'Negocio' : 'Lugar público');
 
-export default function LugarDelEvento({ lugar, onChange, venues = [], myVenues = [] }) {
+// La opcion de organizar como persona va primero y lo dice claro: el evento
+// no lo crea un negocio sino alguien particular.
+const OPCION_PERSONA = { label: 'Crear evento sin negocio (lo organizo yo)', value: ORGANIZA_PERSONA };
+
+// `nombrePersona` es el nombre de quien rellena el formulario, para la nota
+// que ve quien no tiene negocios.
+export default function LugarDelEvento({
+  lugar,
+  onChange,
+  venues = [],
+  myVenues = [],
+  nombrePersona = '',
+}) {
   const [busqueda, setBusqueda] = useState('');
   const cambiar = (parcial) => onChange({ ...lugar, ...parcial });
 
-  const organizadorOptions = myVenues.length
-    ? myVenues.map((v) => ({ label: v.venueName || 'Sin nombre', value: v.venueID }))
-    : [{ label: 'Sin negocios registrados', value: '' }];
+  const organizadorOptions = [
+    OPCION_PERSONA,
+    ...myVenues.map((v) => ({ label: v.venueName || 'Sin nombre', value: v.venueID })),
+  ];
 
   const lugaresDeLaIsla = useMemo(
     () =>
@@ -66,13 +80,21 @@ export default function LugarDelEvento({ lugar, onChange, venues = [], myVenues 
   return (
     <>
       <Text style={styles.label}>Organiza:</Text>
-      <Select
-        value={lugar.organizadorID}
-        onChange={(organizadorID) => cambiar({ organizadorID })}
-        options={organizadorOptions}
-        placeholder="Seleccionar negocio"
-        style={styles.select}
-      />
+      {myVenues.length ? (
+        <Select
+          value={lugar.organizadorID}
+          onChange={(organizadorID) => cambiar({ organizadorID })}
+          options={organizadorOptions}
+          placeholder="Elegir quién organiza"
+          style={styles.select}
+        />
+      ) : (
+        // Sin negocios no hay nada que elegir: lo organiza la persona.
+        <Text style={styles.nota}>
+          Tú, a título personal{nombrePersona ? ` (${nombrePersona})` : ''}. El evento no
+          queda a nombre de ningún negocio.
+        </Text>
+      )}
 
       <Text style={styles.label}>Isla:</Text>
       <Select
@@ -179,6 +201,11 @@ const styles = StyleSheet.create({
   select: {
     maxWidth: '100%',
     height: 40,
+  },
+  nota: {
+    fontSize: 14,
+    color: '#5E6666',
+    lineHeight: 20,
   },
   input: {
     width: '100%',

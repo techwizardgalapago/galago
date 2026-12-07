@@ -19,11 +19,13 @@ import AuthBackground from '../../../../../../../components/auth/AuthBackground'
 import AuthCard from '../../../../../../../components/auth/AuthCard';
 import AuthButton from '../../../../../../../components/auth/AuthButton';
 import AuthInput from '../../../../../../../components/auth/AuthInput';
+import { joinFullName } from '../../../../../../../features/users/profileComplition';
 import LugarDelEvento from '../../../../../../../components/eventos/LugarDelEvento';
 import {
   lugarDesdeEvento,
   validarLugar,
   camposDelLugar,
+  nombreDelOrganizador,
   ISLAS_EVENTO,
 } from '../../../../../../../utils/lugarEvento';
 import { useMedia } from '../../../../../../../hooks/useMedia';
@@ -106,7 +108,12 @@ export default function EditarEventoScreen() {
   );
 
   const allVenues = useSelector((s) => s.venues?.list || []);
-  const uid = useSelector((s) => s.auth?.user?.userID);
+  const authUser = useSelector((s) => s.auth?.user);
+  const uid = authUser?.userID;
+  // Nombre de quien rellena el formulario: es quien organiza si el evento se
+  // crea sin negocio.
+  const nombrePersona =
+    authUser?.fullName || joinFullName(authUser?.firstName, authUser?.lastName) || '';
   const myVenues = useMemo(() => {
     if (!uid) return [];
     return allVenues.filter((v) => {
@@ -325,11 +332,9 @@ export default function EditarEventoScreen() {
         eventDescription: form.eventDescription.trim(),
         // `limpiar`: si se pasa de un lugar de la lista a uno escrito a mano
         // (o al reves), lo del lugar anterior se borra en Airtable.
-        ...(await camposDelLugar(lugar, { limpiar: true })),
+        ...(await camposDelLugar(lugar, { limpiar: true, userID: uid })),
         // El nombre de quien organiza sigue al negocio elegido en "Organiza".
-        organizador:
-          myVenues.find((v) => v.venueID === lugar.organizadorID)?.venueName?.trim() ||
-          undefined,
+        organizador: nombreDelOrganizador(lugar, { myVenues, nombrePersona }),
         startTime: startDate.toISOString(),
         endTime: endDate.toISOString(),
         eventPrice: form.eventPrice ? Number(form.eventPrice) : 0,
@@ -424,6 +429,7 @@ export default function EditarEventoScreen() {
         onChange={setLugar}
         venues={allVenues}
         myVenues={myVenues}
+        nombrePersona={nombrePersona}
       />
       <Text style={{ fontSize: 14, color: '#1B2222' }}>Inicio:</Text>
       {Platform.OS === 'web' ? (

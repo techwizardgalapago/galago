@@ -7,9 +7,13 @@
 //     "entre tal y tal calle", la salida de una carrera. Se guarda solo en el
 //     evento (`lugarNombre`, `lugarDireccion`, `lugarMapsUrl`, coordenadas).
 //
-// El negocio que organiza va aparte, en `eventOrganizerVenueID`. Antes lugar y
-// organizador eran el mismo `eventVenueID`, asi que los eventos viejos no
-// tienen organizador: se toma su lugar, que entonces siempre era el negocio.
+// Quien organiza va aparte del lugar:
+//   - un negocio, en `eventOrganizerVenueID`;
+//   - o una persona, cuando el evento se crea sin negocio: su usuario va en
+//     `eventUsers` y el backend lo marca `sinRevisar` para que GalaGO lo mire.
+// Antes lugar y organizador eran el mismo `eventVenueID`, asi que los eventos
+// viejos no tienen organizador: se toma su lugar, que entonces siempre era el
+// negocio.
 import { extraerUrl, getCoordsFromGoogleMapsLink } from './maps';
 
 // Las opciones del single select `islaEvento` de Airtable. En Venues la isla
@@ -19,10 +23,13 @@ export const ISLAS_EVENTO = ['San Cristóbal', 'Isabela', 'Santa Cruz'];
 // Valor del selector de lugar cuando se escribe a mano.
 export const LUGAR_A_MANO = '__a_mano__';
 
+// Valor del selector "Organiza" cuando el evento se crea sin negocio.
+export const ORGANIZA_PERSONA = '__persona__';
+
 export const normalizar = (texto) =>
   String(texto ?? '')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .trim();
 
@@ -41,17 +48,34 @@ export const islaDesdeTexto = (texto) => {
 export const venueEnIsla = (venue, isla) =>
   !!isla && islaDesdeTexto(venue?.venueLocation) === isla;
 
-export const organizadorDelEvento = (evento) =>
-  primero(evento?.eventOrganizerVenueID) || primero(evento?.eventVenueID) || null;
+// La persona que organiza, si el evento se creo sin negocio.
+export const personaDelEvento = (evento) => primero(evento?.eventUsers) || null;
+
+// El negocio que organiza. Un evento de una persona no tiene, aunque se
+// celebre en un bar: sin esta comprobacion el bar pasaria por organizador.
+export const organizadorDelEvento = (evento) => {
+  const negocio = primero(evento?.eventOrganizerVenueID);
+  if (negocio) return negocio;
+  if (personaDelEvento(evento)) return null;
+  return primero(evento?.eventVenueID) || null;
+};
+
+// Si el evento es de esta persona: lo organiza ella o uno de sus negocios.
+export const esEventoMio = (evento, { userID, venueIDs = [] } = {}) => {
+  const persona = personaDelEvento(evento);
+  if (persona) return !!userID && persona === userID;
+  return venueIDs.includes(organizadorDelEvento(evento));
+};
 
 // Estado del formulario para un evento nuevo. Si se llega desde la ficha de
-// un negocio, ese negocio organiza y es el lugar, que es lo de siempre.
+// un negocio, ese negocio organiza y es el lugar, que es lo de siempre. Quien
+// no tiene negocios solo puede organizarlo como persona.
 export const lugarInicial = ({ preselectedVenueID, myVenues = [] } = {}) => {
   const preseleccionado = myVenues.find((v) => v.venueID === preselectedVenueID);
   const organizador = preseleccionado || (myVenues.length === 1 ? myVenues[0] : null);
   return {
     isla: islaDesdeTexto(organizador?.venueLocation) || ISLAS_EVENTO[0],
-    organizadorID: organizador?.venueID || '',
+    organizadorID: organizador?.venueID || (myVenues.length ? '' : ORGANIZA_PERSONA),
     venueID: preseleccionado?.venueID || '',
     nombre: '',
     direccion: '',
@@ -70,7 +94,8 @@ export const lugarDesdeEvento = (evento, venues = []) => {
       islaDesdeTexto(venue?.venueLocation) ||
       islaDesdeTexto(evento?.eventIslandLocation) ||
       ISLAS_EVENTO[0],
-    organizadorID: organizadorDelEvento(evento) || '',
+    organizadorID:
+      organizadorDelEvento(evento) || (personaDelEvento(evento) ? ORGANIZA_PERSONA : ''),
     venueID: aMano ? LUGAR_A_MANO : venueID,
     nombre: aMano ? evento.lugarNombre || '' : '',
     direccion: aMano ? evento.lugarDireccion || '' : '',
@@ -80,7 +105,7 @@ export const lugarDesdeEvento = (evento, venues = []) => {
 
 // Primer error del lugar, o '' si esta bien.
 export const validarLugar = (lugar) => {
-  if (!lugar?.organizadorID) return 'Selecciona el negocio que organiza';
+  if (!lugar?.organizadorID) return 'Elige quién organiza el evento';
   if (!lugar.isla) return 'Selecciona la isla del evento';
   if (!lugar.venueID) return 'Selecciona el lugar del evento';
   if (lugar.venueID === LUGAR_A_MANO) {
@@ -96,9 +121,22 @@ export const validarLugar = (lugar) => {
 
 // Campos para la API. Al editar (`limpiar`) se vacia lo del lugar que se deja:
 // el enlace con [] y los textos con null, que es como Airtable los borra. Al
-// crear no se manda nada vacio.
-export const camposDelLugar = async (lugar, { limpiar = false } = {}) => {
-  const campos = { eventOrganizerVenueID: [lugar.organizadorID] };
+// crear no se manda nada vacio. `userID` es quien rellena el formulario: hace
+// falta cuando organiza como persona.
+export const camposDelLugar = async (lugar, { limpiar = false, userID } = {}) => {
+  let campos;
+  if (lugar.organizadorID === ORGANIZA_PERSONA) {
+    if (!userID) throw new Error('Inicia sesión para crear el evento');
+    campos = {
+      eventUsers: [userID],
+      ...(limpiar ? { eventOrganizerVenueID: [] } : {}),
+    };
+  } else {
+    campos = {
+      eventOrganizerVenueID: [lugar.organizadorID],
+      ...(limpiar ? { eventUsers: [] } : {}),
+    };
+  }
   const sinLugarAMano = {
     islaEvento: null,
     lugarNombre: null,
@@ -179,4 +217,14 @@ export const urlDeMapsDelEvento = (evento, venue = null) => {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     [...partes, 'Galápagos'].join(', ')
   )}`;
+};
+
+// Lo que se guarda en `organizador` y se ve como "Organiza" en la ficha: el
+// nombre del negocio o, si se crea sin negocio, el de la persona.
+export const nombreDelOrganizador = (lugar, { myVenues = [], nombrePersona = '' } = {}) => {
+  const nombre =
+    lugar?.organizadorID === ORGANIZA_PERSONA
+      ? nombrePersona
+      : myVenues.find((v) => v.venueID === lugar?.organizadorID)?.venueName;
+  return String(nombre ?? '').trim() || undefined;
 };
