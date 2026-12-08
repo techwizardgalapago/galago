@@ -22,6 +22,11 @@ import { useMedia } from "../../../../../hooks/useMedia";
 import CachedImage from "../../../../../components/CachedImage";
 import VisorDeFotos from "../../../../../components/VisorDeFotos";
 import { useTabBarInset } from "../../../../../hooks/useTabBarInset";
+import { avatarPorClave } from "../../../../../features/users/avatares";
+import {
+  formatearTiempoMinimo,
+  lineasDeTexto,
+} from "../../../../../features/touristSites/detalleDeSitio";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 // Mismo criterio que el detalle de un local: el tope de 333 es de telefono y
@@ -46,11 +51,6 @@ const getImageUrl = (siteImage) => {
     }
   } catch (_) {}
   return null;
-};
-
-const parseRules = (rulesText) => {
-  if (!rulesText) return [];
-  return String(rulesText).split("\n").map((r) => r.trim()).filter(Boolean);
 };
 
 const parseTags = (tags) => {
@@ -123,7 +123,10 @@ export default function TouristSiteDetailScreen() {
   }
 
   const imageUrl = getImageUrl(site.siteImage);
-  const rules = parseRules(site.siteRules);
+  const rules = lineasDeTexto(site.siteRules);
+  const queVer = lineasDeTexto(site.whatToSee);
+  const consejo = String(site.gositoTip ?? "").trim();
+  const tiempoMinimo = formatearTiempoMinimo(site.visitMinTime);
   const tags = parseTags(site.siteTags);
   const visitHours =
     site.visitOpenTime && site.visitCloseTime
@@ -192,6 +195,27 @@ export default function TouristSiteDetailScreen() {
               <Text style={styles.description}>{site.siteDescription}</Text>
             )}
 
+            {/* Qué puedes ver */}
+            {queVer.length > 0 && (
+              <View style={styles.section}>
+                <Text style={styles.sectionLabel}>Qué puedes ver:</Text>
+                {queVer.map((cosa, i) => (
+                  <View key={i} style={styles.ruleRow}>
+                    <Text style={styles.bullet}>•</Text>
+                    <Text style={styles.sectionValue}>{cosa}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* Tiempo mínimo de visita */}
+            {tiempoMinimo && (
+              <View style={styles.section}>
+                <Text style={styles.sectionLabel}>Tiempo mínimo de visita:</Text>
+                <Text style={styles.sectionValue}>{tiempoMinimo}</Text>
+              </View>
+            )}
+
             {/* Horario de visita */}
             {visitHours && (
               <View style={styles.section}>
@@ -199,6 +223,12 @@ export default function TouristSiteDetailScreen() {
                 <Text style={styles.sectionValue}>{visitHours}</Text>
               </View>
             )}
+
+            {/* Precio de entrada */}
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>Precio de entrada:</Text>
+              <Text style={styles.sectionValue}>{entryFee}</Text>
+            </View>
 
             {/* Reglas */}
             {rules.length > 0 && (
@@ -213,11 +243,20 @@ export default function TouristSiteDetailScreen() {
               </View>
             )}
 
-            {/* Precio de entrada */}
-            <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Precio de entrada:</Text>
-              <Text style={styles.sectionValue}>{entryFee}</Text>
-            </View>
+            {/* Consejo de Gosito */}
+            {!!consejo && (
+              <View style={styles.consejo}>
+                <Image
+                  source={avatarPorClave("hike").imagen}
+                  style={styles.consejoGosito}
+                  resizeMode="contain"
+                />
+                <View style={styles.consejoTexto}>
+                  <Text style={styles.consejoTitulo}>Consejo de Gosito</Text>
+                  <Text style={styles.sectionValue}>{consejo}</Text>
+                </View>
+              </View>
+            )}
 
             <View style={{ height: 100 }} />
           </ScrollView>
@@ -378,6 +417,29 @@ const styles = StyleSheet.create({
     color: "#1B2222",
     lineHeight: 16,
     flex: 1,
+  },
+  consejo: {
+    alignSelf: "stretch",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: "rgba(230,83,0,0.1)",
+    borderRadius: 12,
+    padding: 12,
+  },
+  consejoGosito: {
+    width: 56,
+    height: 56,
+  },
+  consejoTexto: {
+    flex: 1,
+    gap: 4,
+  },
+  consejoTitulo: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#E65300",
+    lineHeight: 16,
   },
   ruleRow: {
     flexDirection: "row",
