@@ -30,8 +30,10 @@ const DESDE_OTRA_PESTANA = new Set(["evento", "perfil"]);
 //
 // Se limpia la pestaña a la que se ENTRA, no la que se deja: la que se deja
 // conserva lo que habia (el evento sigue debajo para el 'atras' del sistema).
-// Y lo que se abrio dentro de la propia pestaña se respeta: Descubre recuerda
-// el local que estabas viendo si vas a Perfil y vuelves.
+//
+// Descubre se limpia SIEMPRE al tocarla: sale siempre la lista de locales.
+// En Hoy y Perfil se respeta lo abierto dentro de la propia pestaña (en
+// Perfil puede ser un formulario a medias).
 //
 // Si la portada ya estaba en el fondo se conserva la misma, con su scroll y su
 // busqueda.
@@ -43,7 +45,9 @@ const portadaSiVieneDeFuera = ({ navigation, route }) => ({
 
     const [primera] = pila.routes;
     const vieneDeFuera = pila.routes.some((r) => DESDE_OTRA_PESTANA.has(r.params?.from));
-    if (primera.name === "index" && !vieneDeFuera) return;
+    const siempre = route.name === "locales";
+    if (primera.name === "index" && pila.routes.length === 1) return;
+    if (primera.name === "index" && !vieneDeFuera && !siempre) return;
 
     const portada = primera.name === "index" ? primera : { name: "index" };
     navigation.dispatch({

@@ -12,6 +12,7 @@ import {
   Modal,
   TextInput,
   KeyboardAvoidingView,
+  ActivityIndicator,
 } from "react-native";
 import { Stack, router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useDispatch, useSelector } from "react-redux";
@@ -137,7 +138,14 @@ export default function VenueDetailScreen() {
       : router.replace(backHref);
   const dispatch = useDispatch();
 
-  const venue = useSelector((s) => selectVenueByIdFromState(s, venueID));
+  const venueGuardado = useSelector((s) => selectVenueByIdFromState(s, venueID));
+  // El local pedido a la API, por si aun no esta en los datos de la app (en
+  // web, al abrir la pagina directamente, los locales tardan en cargar) o no
+  // esta entre ellos. Hasta que responde se muestra 'Cargando', no 'No se
+  // encontro el local'.
+  const [venueRemoto, setVenueRemoto] = useState(null);
+  const [venueConsultado, setVenueConsultado] = useState(false);
+  const venue = venueGuardado || venueRemoto;
   const authUser = useSelector((s) => s.auth?.user);
   const isFavorited = (authUser?.favoriteVenues || []).includes(venueID);
   const schedulesByVenue = useSelector(
@@ -168,6 +176,8 @@ export default function VenueDetailScreen() {
   useEffect(() => {
     if (!venueID) return;
     let active = true;
+    setVenueConsultado(false);
+    setVenueRemoto(null);
     getVenueById(venueID)
       .then((res) => {
         if (!active) return;
@@ -176,8 +186,12 @@ export default function VenueDetailScreen() {
           ? record.VenueSchedules
           : [];
         setRemoteSchedules(next);
+        setVenueRemoto(record?.venueName ? { venueID, ...record } : null);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setVenueConsultado(true);
+      });
     return () => { active = false; };
   }, [venueID]);
 
@@ -422,10 +436,19 @@ export default function VenueDetailScreen() {
       >
         <Stack.Screen options={{ headerShown: false }} />
         <View style={styles.notFound}>
-          <Text style={styles.notFoundText}>No se encontró el local.</Text>
-          <Pressable onPress={volver} style={styles.notFoundBack}>
-            <Text style={styles.notFoundBackText}>Regresar</Text>
-          </Pressable>
+          {venueConsultado ? (
+            <>
+              <Text style={styles.notFoundText}>No se encontró el local.</Text>
+              <Pressable onPress={volver} style={styles.notFoundBack}>
+                <Text style={styles.notFoundBackText}>Regresar</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <ActivityIndicator color='#FFFFFF' />
+              <Text style={styles.notFoundText}>Cargando…</Text>
+            </>
+          )}
         </View>
       </LinearGradient>
     );

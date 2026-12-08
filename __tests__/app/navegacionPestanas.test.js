@@ -137,7 +137,7 @@ describirEnNativo("navegar entre pestañas", () => {
     expect(pila("hoy-en-la-isla")).toEqual(["index", "[eventID]/index"]);
   });
 
-  it("lo abierto dentro de la propia pestaña se recuerda al cambiar de pestaña", async () => {
+  it("tocar Descubre lleva siempre a la lista, aunque se dejara un local abierto", async () => {
     renderRouter(rutas, { initialUrl: "/locales/nocturna/recBAR" });
     expect(await screen.findByText("Ficha del negocio")).toBeTruthy();
 
@@ -145,7 +145,8 @@ describirEnNativo("navegar entre pestañas", () => {
     expect(await screen.findByText("Portada del perfil")).toBeTruthy();
 
     fireEvent.press(screen.getByText("Descubre"));
-    expect(screen.getPathname()).toBe("/locales/nocturna/recBAR");
-    expect(pila("locales")).toEqual(["index", "[category]/[venueID]/index"]);
+    expect(await screen.findByText("Lista de negocios")).toBeTruthy();
+    expect(screen.getPathname()).toBe("/locales");
+    expect(pila("locales")).toEqual(["index"]);
   });
 });
