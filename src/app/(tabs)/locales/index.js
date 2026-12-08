@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { TAGS_DE_SITIO, sitioCasaConTags } from "../../../features/touristSites/tagsDeSitio";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSelector } from "react-redux";
 
@@ -231,6 +232,11 @@ export default function LocalesScreen() {
   const [filterVisible, setFilterVisible] = useState(false);
   const [pendingIsland, setPendingIsland] = useState(params.island || ISLA_POR_DEFECTO);
   const [activeIsland, setActiveIsland] = useState(params.island || ISLA_POR_DEFECTO);
+  // En Descubre las islas la isla se elige en los chips de fuera; el overlay
+  // filtra por tags del sitio.
+  const [pendingSiteTags, setPendingSiteTags] = useState([]);
+  const [activeSiteTags, setActiveSiteTags] = useState([]);
+  const enDescubre = activeTab === "descubre";
 
   const tabTranslateX = useRef(new Animated.Value(0)).current;
   const tabLayouts = useRef({});
@@ -273,11 +279,12 @@ export default function LocalesScreen() {
         activeIsland === "Todo" ||
         normalizeToken(site.siteIsland ?? "").includes(normalizeToken(activeIsland));
       if (!matchesIsland) return false;
+      if (!sitioCasaConTags(site, activeSiteTags)) return false;
       if (!searchQuery.trim()) return true;
       const q = normalizeToken(searchQuery.trim());
       return normalizeToken(site.siteName ?? "").includes(q);
     });
-  }, [allSites, activeIsland, searchQuery]);
+  }, [allSites, activeIsland, activeSiteTags, searchQuery]);
 
   const filteredCategories = !searchQuery.trim()
     ? CATEGORIES
@@ -393,6 +400,7 @@ export default function LocalesScreen() {
               style={styles.filterButton}
               onPress={() => {
                 setPendingIsland(activeIsland);
+                setPendingSiteTags(activeSiteTags);
                 setFilterVisible(true);
               }}
             >
@@ -506,42 +514,75 @@ export default function LocalesScreen() {
         <View style={styles.filterSheet}>
           <Text style={styles.filterTitle}>Filtros</Text>
 
-          <Text style={styles.filterSectionLabel}>Isla</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterIslandRow}
-          >
-            {ISLANDS.map((island) => {
-              const selected =
-                normalizeToken(pendingIsland) === normalizeToken(island);
-              return (
-                <Pressable
-                  key={island}
-                  style={[
-                    styles.islandChip,
-                    selected && styles.islandChipSelected,
-                  ]}
-                  onPress={() => setPendingIsland(island)}
-                >
-                  <Text
-                    style={[
-                      styles.islandChipText,
-                      selected && styles.islandChipTextSelected,
-                    ]}
+          {enDescubre ? (
+            <View style={styles.filterTagRow}>
+              {TAGS_DE_SITIO.map((t) => {
+                const selected = pendingSiteTags.some((p) => p.label === t.label);
+                return (
+                  <Pressable
+                    key={t.label}
+                    style={[styles.islandChip, selected && styles.islandChipSelected]}
+                    onPress={() =>
+                      setPendingSiteTags((previos) =>
+                        selected
+                          ? previos.filter((p) => p.label !== t.label)
+                          : [...previos, t]
+                      )
+                    }
                   >
-                    {island}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                    <Text
+                      style={[
+                        styles.islandChipText,
+                        selected && styles.islandChipTextSelected,
+                      ]}
+                    >
+                      {t.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <>
+            <Text style={styles.filterSectionLabel}>Isla</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterIslandRow}
+            >
+              {ISLANDS.map((island) => {
+                const selected =
+                  normalizeToken(pendingIsland) === normalizeToken(island);
+                return (
+                  <Pressable
+                    key={island}
+                    style={[
+                      styles.islandChip,
+                      selected && styles.islandChipSelected,
+                    ]}
+                    onPress={() => setPendingIsland(island)}
+                  >
+                    <Text
+                      style={[
+                        styles.islandChipText,
+                        selected && styles.islandChipTextSelected,
+                      ]}
+                    >
+                      {island}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            </>
+          )}
 
           <View style={styles.filterActions}>
             <Pressable
               style={styles.applyButton}
               onPress={() => {
-                setActiveIsland(pendingIsland);
+                if (enDescubre) setActiveSiteTags(pendingSiteTags);
+                else setActiveIsland(pendingIsland);
                 setFilterVisible(false);
               }}
             >
@@ -550,8 +591,14 @@ export default function LocalesScreen() {
             <Pressable
               style={styles.resetButton}
               onPress={() => {
-                setPendingIsland("Todo");
-                setActiveIsland("Todo");
+                if (enDescubre) {
+                  // La isla se queda: se elige fuera del overlay.
+                  setPendingSiteTags([]);
+                  setActiveSiteTags([]);
+                } else {
+                  setPendingIsland("Todo");
+                  setActiveIsland("Todo");
+                }
                 setFilterVisible(false);
               }}
             >
@@ -864,6 +911,15 @@ const styles = StyleSheet.create({
     color: "#000000",
     paddingHorizontal: 30,
     paddingVertical: 10,
+  },
+  filterTagRow: {
+    flexDirection: "row",
+    // Los tags son varios y de ancho desigual: en una sola fila se saldrian.
+    flexWrap: "wrap",
+    paddingHorizontal: 30,
+    gap: 12,
+    paddingTop: 10,
+    paddingBottom: 16,
   },
   filterIslandRow: {
     paddingHorizontal: 30,
