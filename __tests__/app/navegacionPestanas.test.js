@@ -10,7 +10,8 @@
 // navegan igual que las reales: hacia otra pestaña con push, y de vuelta con
 // replace a un destino explicito.
 import { Text, Pressable, Platform } from "react-native";
-import { router, Stack } from "expo-router";
+import { router, Stack, useNavigation } from "expo-router";
+import { volverAOtraPestana } from "../../src/utils/navegacion";
 import { renderRouter, screen, fireEvent, act } from "expo-router/testing-library";
 
 import TabLayout from "../../src/app/(tabs)/_layout";
@@ -53,10 +54,22 @@ const rutas = {
   }),
   "(tabs)/locales/_layout": conAjustes(LocalesLayout),
   "(tabs)/locales/index": Pantalla("Lista de negocios"),
-  "(tabs)/locales/[category]/[venueID]/index": Pantalla("Ficha del negocio", {
-    etiqueta: "Atras",
-    ir: () => router.replace("/(tabs)/hoy-en-la-isla/recEV"),
-  }),
+  // Su flecha hace lo mismo que la de la ficha real de un local abierto
+  // desde un evento.
+  "(tabs)/locales/[category]/[venueID]/index": function FichaDelNegocio() {
+    const navigation = useNavigation();
+    return (
+      <>
+        <Text>Ficha del negocio</Text>
+        <Pressable
+          accessibilityLabel='Atras'
+          onPress={() => volverAOtraPestana(navigation, "/(tabs)/hoy-en-la-isla/recEV")}
+        >
+          <Text>Atras</Text>
+        </Pressable>
+      </>
+    );
+  },
   "(tabs)/perfil/_layout": conAjustes(PerfilLayout),
   "(tabs)/perfil/index": Pantalla("Portada del perfil"),
 };
@@ -84,6 +97,8 @@ describirEnNativo("navegar entre pestañas", () => {
     fireEvent.press(screen.getByLabelText("Atras"));
     expect(await screen.findByText("Ficha del evento")).toBeTruthy();
     expect(screen.getPathname()).toBe("/hoy-en-la-isla/recEV");
+    // La flecha ya ha borrado el historial de Descubre.
+    expect(pila("locales")).toEqual(["index"]);
 
     // Tocar la pestaña Descubre en la barra, como el usuario. (Con
     // router.navigate a la ruta se pediria la lista explicitamente, y eso no

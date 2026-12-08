@@ -13,7 +13,7 @@ import {
   TextInput,
   KeyboardAvoidingView,
 } from "react-native";
-import { Stack, router, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useDispatch, useSelector } from "react-redux";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -33,6 +33,7 @@ import {
 } from "../../../../../services/ratingsService";
 import { useTabBarInset } from "../../../../../hooks/useTabBarInset";
 import { useMedia } from "../../../../../hooks/useMedia";
+import { volverAOtraPestana } from "../../../../../utils/navegacion";
 
 // -------- Constantes --------
 
@@ -127,6 +128,13 @@ export default function VenueDetailScreen() {
         : "";
     return `/(tabs)/locales/${category}${isla}`;
   })();
+  // Si se vino de otra pestaña (un evento o el perfil), al volver se borra el
+  // historial de Descubre: al tocar Descubre despues sale siempre la lista.
+  const navigation = useNavigation();
+  const volver = () =>
+    from === "perfil" || from === "evento"
+      ? volverAOtraPestana(navigation, backHref)
+      : router.replace(backHref);
   const dispatch = useDispatch();
 
   const venue = useSelector((s) => selectVenueByIdFromState(s, venueID));
@@ -415,7 +423,7 @@ export default function VenueDetailScreen() {
         <Stack.Screen options={{ headerShown: false }} />
         <View style={styles.notFound}>
           <Text style={styles.notFoundText}>No se encontró el local.</Text>
-          <Pressable onPress={() => router.replace(backHref)} style={styles.notFoundBack}>
+          <Pressable onPress={volver} style={styles.notFoundBack}>
             <Text style={styles.notFoundBackText}>Regresar</Text>
           </Pressable>
         </View>
@@ -622,7 +630,7 @@ export default function VenueDetailScreen() {
 
       {/* Barra de acciones sticky */}
       <View style={[styles.actionBar, { bottom: tabBarInset }]}>
-        <Pressable style={styles.actionBack} onPress={() => router.replace(backHref)}>
+        <Pressable style={styles.actionBack} onPress={volver}>
           <Ionicons name="arrow-back" size={20} color="#1B2222" />
         </Pressable>
 
