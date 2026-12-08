@@ -10,7 +10,7 @@
 // navegan igual que las reales: hacia otra pestaña con push, y de vuelta con
 // replace a un destino explicito.
 import { Text, Pressable, Platform } from "react-native";
-import { router } from "expo-router";
+import { router, Stack } from "expo-router";
 import { renderRouter, screen, fireEvent, act } from "expo-router/testing-library";
 
 import TabLayout from "../../src/app/(tabs)/_layout";
@@ -39,7 +39,11 @@ const Pantalla = (texto, accion) => {
 // Con el layout se pasan tambien sus unstable_settings, como hace expo-router.
 const conAjustes = (modulo) => ({ default: modulo.default, unstable_settings: modulo.unstable_settings });
 
+// Como src/app/_layout.js, sin la carga de datos: una pila con las pestañas.
+const RaizLayout = () => <Stack screenOptions={{ headerShown: false }} />;
+
 const rutas = {
+  _layout: RaizLayout,
   "(tabs)/_layout": TabLayout,
   "(tabs)/hoy-en-la-isla/_layout": conAjustes(HoyLayout),
   "(tabs)/hoy-en-la-isla/index": Pantalla("Lista de eventos"),
@@ -57,16 +61,16 @@ const rutas = {
   "(tabs)/perfil/index": Pantalla("Portada del perfil"),
 };
 
-// renderRouter no pinta nada con el preset de web de jest-expo (ni con una
-// sola pantalla), asi que esto se prueba en iOS y Android. La logica de
-// navegacion es la misma en web.
+// Solo en iOS y Android: es donde pasaba. En web cada boton de la barra es un
+// enlace a la ruta de la pestaña (/locales), que abre siempre la portada.
+// Ademas renderRouter no pinta nada con el preset de web de jest-expo.
 const describirEnNativo = Platform.OS === "web" ? describe.skip : describe;
 
 // Pila de una pestaña, por nombre de pantalla.
 const pila = (pestana) =>
   screen
     .getRouterState()
-    .routes[0].state.routes[0].state.routes.find((r) => r.name === pestana)
+    .routes[0].state.routes.at(-1).state.routes.find((r) => r.name === pestana)
     ?.state?.routes.map((r) => r.name);
 
 describirEnNativo("navegar entre pestañas", () => {
