@@ -173,8 +173,8 @@ export default function PerfilScreen() {
           <ProfileTabs
             tabs={[
               { key: "agenda", label: "Mi Agenda" },
-              { key: "saved", label: "Sitios guardados" },
-              { key: "places", label: "Mis lugares" },
+              { key: "saved", label: "Locales guardados" },
+              { key: "places", label: "Sitios de interés" },
             ]}
             activeKey={activeTab}
             onChange={setActiveTab}
@@ -216,7 +216,7 @@ export default function PerfilScreen() {
                 ))}
               </View>
             ) : (
-              <Text style={styles.emptyText}>Aún no tienes sitios guardados</Text>
+              <Text style={styles.emptyText}>Aún no tienes locales guardados</Text>
             )
           ) : (
             savedPlaces.length > 0 || savedSites.length > 0 ? (
@@ -247,7 +247,7 @@ export default function PerfilScreen() {
                 ))}
               </View>
             ) : (
-              <Text style={styles.emptyText}>Aún no tienes lugares guardados</Text>
+              <Text style={styles.emptyText}>Aún no tienes sitios de interés guardados</Text>
             )
           )}
         </AuthCard>
