@@ -1,5 +1,6 @@
 import { Modal, View, Text, Pressable, StyleSheet, Linking } from 'react-native';
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../hooks/useAuth';
 import { useMedia } from '../../hooks/useMedia';
 
@@ -60,20 +61,22 @@ export default function ProfileActionsSheet({ visible, onClose }) {
         </Pressable>
 
         <View style={styles.buttons}>
-          <Pressable style={[styles.btn, { backgroundColor: '#259d4e' }]} onPress={handleWhatsApp}>
+          <Pressable style={[styles.btn, styles.btnAjustes]} onPress={handleSettings}>
+            <Text style={styles.btnText}>Ajustes de perfil</Text>
+          </Pressable>
+
+          <Pressable style={[styles.btn, styles.btnWhatsApp]} onPress={handleWhatsApp}>
+            <Ionicons name="logo-whatsapp" size={22} color="#fdfdfc" />
             <Text style={styles.btnText}>Contáctanos</Text>
           </Pressable>
 
-          <Pressable style={[styles.btn, { backgroundColor: '#e1306c' }]} onPress={handleInstagram}>
+          <Pressable style={[styles.btn, styles.btnInstagram]} onPress={handleInstagram}>
+            <Ionicons name="logo-instagram" size={22} color="#fdfdfc" />
             <Text style={styles.btnText}>Instagram</Text>
           </Pressable>
 
-          <Pressable style={[styles.btn, { backgroundColor: '#fd1d1d' }]} onPress={handleLogout}>
+          <Pressable style={[styles.btn, styles.btnCerrar]} onPress={handleLogout}>
             <Text style={styles.btnText}>Cerrar sesión</Text>
-          </Pressable>
-
-          <Pressable style={[styles.btn, { backgroundColor: '#979797' }]} onPress={handleSettings}>
-            <Text style={styles.btnText}>Ajustes del perfil</Text>
           </Pressable>
         </View>
         </View>
@@ -117,12 +120,17 @@ const styles = StyleSheet.create({
   btn: {
     height: 50,
     borderRadius: 8,
+    flexDirection: 'row',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  btnAjustes: { backgroundColor: '#979797' },
+  btnWhatsApp: { backgroundColor: '#259d4e' },
+  btnInstagram: { backgroundColor: '#e1306c' },
+  btnCerrar: { backgroundColor: '#fd1d1d' },
   btnText: {
     fontSize: 16,
-    fontFamily: 'Outfit_500Medium',
     fontWeight: '500',
     color: '#fdfdfc',
     letterSpacing: -0.32,
