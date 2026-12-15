@@ -313,3 +313,61 @@ describe(`el enlace que la app rechazaba, en ${Platform.OS}`, () => {
     expect(longitude).toBeCloseTo(-89.61, 2);
   });
 });
+
+// El catalogo de formatos que sabemos leer. Google Maps escribe la ubicacion
+// de maneras muy distintas segun como se comparta y como se diera de alta el
+// sitio, y cada hueco aparece como 'este enlace no vale' sin mas pista.
+describe("formatos de enlace que entendemos", () => {
+  const CENTRO = { latitude: -0.7435, longitude: -90.3139 };
+
+  it.each([
+    ["pin exacto !3d!4d", "https://www.google.com/maps/place/X/data=!4m5!3m4!1s0x0:0x0!8m2!3d-0.7435!4d-90.3139"],
+    ["@lat,lng", "https://www.google.com/maps/@-0.7435,-90.3139,17z"],
+    ["search ?query=", "https://www.google.com/maps/search/?api=1&query=-0.7435,-90.3139"],
+    ["?ll=", "https://maps.google.com/?ll=-0.7435,-90.3139"],
+    ["?q=", "https://maps.google.com/maps?q=-0.7435,-90.3139"],
+    ["como llegar ?destination=", "https://www.google.com/maps/dir/?api=1&destination=-0.7435,-90.3139"],
+    ["?q=loc:", "https://maps.google.com/maps?q=loc:-0.7435,-90.3139"],
+    ["/place/lat,lng", "https://www.google.com/maps/place/-0.7435,-90.3139"],
+    ["geo: de Android", "geo:-0.7435,-90.3139"],
+  ])("lee %s", (_nombre, url) => {
+    expect(extractLatLngFromGoogleMapsUrl(url)).toEqual(CENTRO);
+  });
+
+  it("acepta coordenadas sin decimales", () => {
+    // Maps siempre los escribe, pero '@-1,-90' es una coordenada valida y
+    // antes se rechazaba solo por no llevar punto.
+    expect(extractLatLngFromGoogleMapsUrl("https://www.google.com/maps/@-1,-90,17z")).toEqual({
+      latitude: -1,
+      longitude: -90,
+    });
+  });
+
+  it("no confunde un portal con decimales con una coordenada", () => {
+    // 'place/24,5+Calle+Mayor' no es 24°N 5°E. Por eso la pareja tiene que
+    // terminar la pieza de la ruta.
+    expect(
+      extractLatLngFromGoogleMapsUrl("https://www.google.com/maps/place/24,5+Calle+Mayor")
+    ).toBeNull();
+  });
+
+  it("descarta coordenadas fuera del mundo", () => {
+    // Un numero grande en un parametro que se llama igual plantaria el
+    // negocio en cualquier sitio, y sin dar ningun error.
+    expect(
+      extractLatLngFromGoogleMapsUrl("https://maps.google.com/maps?q=1200,-90.3")
+    ).toBeNull();
+  });
+
+  it.each([
+    ["solo el id interno del sitio (cid)", "https://www.google.com/maps?cid=3659122176781829663"],
+    ["solo el nombre", "https://www.google.com/maps/search/?api=1&query=KachiTanta+Galapagos"],
+  ])("no puede con %s, porque no lleva la ubicacion dentro", (_nombre, url) => {
+    // Estos no son un hueco que se pueda tapar leyendo mejor la URL: harian
+    // falta las APIs de pago de Google para traducir un id o un nombre a
+    // coordenadas. Se quedan en 'escribe la latitud y la longitud a mano'.
+    expect(extractLatLngFromGoogleMapsUrl(url)).toBeNull();
+    expect(extractLatLngFromPlusCode(url, "Santa Cruz")).toBeNull();
+    expect(extractLatLngFromDMS(url)).toBeNull();
+  });
+});

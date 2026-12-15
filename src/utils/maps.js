@@ -23,39 +23,46 @@ export const extraerUrl = (texto) => {
 };
 
 // 1. Extrae lat/lng de una URL "larga" de Google Maps (varios formatos)
+//
+// Los decimales son opcionales a proposito: Maps siempre los escribe, pero
+// una coordenada redonda ('@-1,-90') es valida y antes se rechazaba por no
+// llevar punto.
+const N = String.raw`(-?\d+(?:\.\d+)?)`;
+
+// Los formatos, en orden de confianza. El primero que encaje gana.
+const PATRONES_COORDENADAS = [
+  // !3dlat!4dlng → pin exacto del lugar (mas preciso que el centro del mapa).
+  new RegExp(String.raw`!3d${N}.*?!4d${N}`),
+  // @lat,lng → centro del viewport (menos preciso, fallback).
+  new RegExp(String.raw`@${N},${N}`),
+  // Parametros con una coordenada dentro:
+  //   search/?api=1&query=lat,lng      dir/?api=1&destination=lat,lng
+  //   maps?ll=lat,lng                  maps?q=loc:lat,lng
+  //   maps?saddr=/daddr= (rutas de la app vieja)
+  new RegExp(
+    String.raw`[?&](?:query|ll|q|destination|origin|daddr|saddr)=(?:loc:)?${N},${N}`
+  ),
+  // /maps/place/lat,lng → se exige que la pareja termine la pieza de la ruta,
+  // para no confundir un portal con decimales ('place/24,5+Calle+Mayor').
+  new RegExp(String.raw`/place/${N},${N}(?=[/?#]|$)`),
+  // geo:lat,lng → el URI de Android, que a veces se pega tal cual.
+  new RegExp(String.raw`^geo:${N},${N}`),
+];
+
 export function extractLatLngFromGoogleMapsUrl(url) {
   try {
     if (!url) return null;
     const u = url.trim();
 
-    // !3dlat!4dlng  →  pin exacto del lugar (más preciso que el centro del mapa)
-    const dataMatch = u.match(/!3d(-?\d+\.\d+).*?!4d(-?\d+\.\d+)/);
-    if (dataMatch) {
-      return { latitude: parseFloat(dataMatch[1]), longitude: parseFloat(dataMatch[2]) };
-    }
-
-    // @lat,lng  →  centro del viewport (menos preciso, fallback)
-    const atMatch = u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-    if (atMatch) {
-      return { latitude: parseFloat(atMatch[1]), longitude: parseFloat(atMatch[2]) };
-    }
-
-    // query=lat,lng  →  maps/search/?query=-2.17,-79.92
-    const queryMatch = u.match(/[?&]query=(-?\d+\.\d+),(-?\d+\.\d+)/);
-    if (queryMatch) {
-      return { latitude: parseFloat(queryMatch[1]), longitude: parseFloat(queryMatch[2]) };
-    }
-
-    // ll=lat,lng  →  maps.google.com/maps?ll=-2.17,-79.92
-    const llMatch = u.match(/[?&]ll=(-?\d+\.\d+),(-?\d+\.\d+)/);
-    if (llMatch) {
-      return { latitude: parseFloat(llMatch[1]), longitude: parseFloat(llMatch[2]) };
-    }
-
-    // q=lat,lng  →  maps/search?q=-2.17,-79.92
-    const qMatch = u.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
-    if (qMatch) {
-      return { latitude: parseFloat(qMatch[1]), longitude: parseFloat(qMatch[2]) };
+    for (const patron of PATRONES_COORDENADAS) {
+      const encontrado = u.match(patron);
+      if (!encontrado) continue;
+      const latitude = parseFloat(encontrado[1]);
+      const longitude = parseFloat(encontrado[2]);
+      // Fuera de rango no es una coordenada: es otra cosa que se le parece,
+      // y plantaria el negocio en cualquier sitio sin dar ningun error.
+      if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) continue;
+      return { latitude, longitude };
     }
 
     return null;
