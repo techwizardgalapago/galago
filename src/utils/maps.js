@@ -216,6 +216,53 @@ export function extractLatLngFromPlusCode(url, isla) {
   );
 }
 
+// 1c. Grados, minutos y segundos dentro del nombre del sitio.
+//
+// Cuando el negocio se dio de alta en Google por coordenadas y no por
+// direccion, la ficha se llama con ellas y el link resuelto queda asi:
+//
+//   /maps/place/KachiTanta+-+Galapagos,+0°54'14.7"S+89°36'36.4"W,...
+//   /data=!4m2!3m1!1s0x9000e96fd7df446f:0x32c9fd94fb77c81f!18m1!1e1
+//
+// No hay !3d!4d, ni @lat,lng, ni Plus Code: el unico sitio donde estan las
+// coordenadas es el nombre. Son exactas, asi que se leen antes que el Plus
+// Code, que ademas necesita adivinar la isla cuando viene recortado.
+const DMS_EN_TEXTO =
+  /(\d{1,3})\s*°\s*(\d{1,2})\s*['′]\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*["″])?\s*([NSEW])/gi;
+
+export function extractLatLngFromDMS(texto) {
+  if (!texto) return null;
+  let contenido = String(texto);
+  try {
+    contenido = decodeURIComponent(contenido);
+  } catch {
+    // Si la URL trae un % suelto se busca en el texto tal cual.
+  }
+
+  let latitude = null;
+  let longitude = null;
+
+  for (const trozo of contenido.matchAll(DMS_EN_TEXTO)) {
+    const grados = Number(trozo[1]);
+    const minutos = Number(trozo[2]);
+    // Los segundos pueden faltar, y con locale espanol llevan coma.
+    const segundos = Number(String(trozo[3] ?? '0').replace(',', '.'));
+    // 90°70' no es una coordenada: es otra cosa que se le parece.
+    if (minutos >= 60 || segundos >= 60) continue;
+
+    const hemisferio = trozo[4].toUpperCase();
+    const valor = grados + minutos / 60 + segundos / 3600;
+    const firmado = hemisferio === 'S' || hemisferio === 'W' ? -valor : valor;
+
+    if (hemisferio === 'N' || hemisferio === 'S') {
+      if (latitude === null && valor <= 90) latitude = firmado;
+    } else if (longitude === null && valor <= 180) longitude = firmado;
+  }
+
+  if (latitude === null || longitude === null) return null;
+  return { latitude: redondear(latitude), longitude: redondear(longitude) };
+}
+
 // 4. Función completa: acepta link corto o largo, cualquier plataforma.
 // `isla` (opcional) es la isla elegida en el formulario; hace falta para los
 // Plus Codes recortados (ver arriba).
@@ -244,8 +291,11 @@ export async function getCoordsFromGoogleMapsLink(texto, { isla } = {}) {
 
   return (
     extractLatLngFromGoogleMapsUrl(finalUrl) ||
+    extractLatLngFromDMS(finalUrl) ||
     extractLatLngFromPlusCode(finalUrl, isla) ||
-    // El texto que comparte la app a veces trae el Plus Code fuera del link.
+    // El texto que comparte la app a veces trae las coordenadas o el Plus
+    // Code fuera del link.
+    extractLatLngFromDMS(texto) ||
     extractLatLngFromPlusCode(texto, isla)
   );
 }

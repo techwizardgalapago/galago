@@ -3,6 +3,7 @@ import {
   extraerUrl,
   extractLatLngFromGoogleMapsUrl,
   extractLatLngFromPlusCode,
+  extractLatLngFromDMS,
   decodificarPlusCode,
   getCoordsFromGoogleMapsLink,
 } from "../../src/utils/maps";
@@ -216,5 +217,99 @@ describe(`getCoordsFromGoogleMapsLink en ${Platform.OS}`, () => {
     }
 
     await expect(getCoordsFromGoogleMapsLink(corto)).resolves.toBeNull();
+  });
+});
+
+// La URL real a la que lleva https://maps.app.goo.gl/rJApx1ELEP5fpxwe6, un
+// enlace que la app rechazaba. El negocio se dio de alta en Google por
+// coordenadas, asi que la ficha se llama con ellas y no hay !3d!4d, ni
+// @lat,lng, ni Plus Code: estan solo en el nombre, en grados y minutos.
+const KACHITANTA_URL =
+  "https://www.google.com/maps/place/KachiTanta+-+Gal%C3%A1pagos,+0%C2%B054'14.7%22S+89%C2%B036'36.4%22W,+0+y+904074+89.610107,+200150+Puerto+Baquerizo+Moreno/data=!4m2!3m1!1s0x9000e96fd7df446f:0x32c9fd94fb77c81f!18m1!1e1?utm_source=mstt_1&entry=gps";
+
+// 0°54'14.7"S 89°36'36.4"W, en Puerto Baquerizo Moreno (San Cristóbal).
+const KACHITANTA = { latitude: -0.9040833, longitude: -89.6101111 };
+
+describe("extractLatLngFromDMS", () => {
+  it("lee las coordenadas del nombre del sitio", () => {
+    expect(extractLatLngFromDMS(KACHITANTA_URL)).toEqual(KACHITANTA);
+  });
+
+  it("ninguno de los otros formatos sabe leer ese enlace", () => {
+    // Esto es lo que lo hacia 'no valido': seis formatos y ninguno encaja.
+    expect(extractLatLngFromGoogleMapsUrl(KACHITANTA_URL)).toBeNull();
+    expect(extractLatLngFromPlusCode(KACHITANTA_URL, "San Cristóbal")).toBeNull();
+  });
+
+  it("entiende el grado escrito de varias maneras", () => {
+    expect(extractLatLngFromDMS(`0°54'14.7"S 89°36'36.4"W`)).toEqual(KACHITANTA);
+    // Comillas tipograficas, que es lo que pega un movil.
+    expect(extractLatLngFromDMS(`0°54′14.7″S 89°36′36.4″W`)).toEqual(KACHITANTA);
+    // Segundos con coma decimal.
+    expect(extractLatLngFromDMS(`0°54'14,7"S 89°36'36,4"W`)).toEqual(KACHITANTA);
+  });
+
+  it("acepta coordenadas sin segundos", () => {
+    expect(extractLatLngFromDMS(`0°54'S 89°36'W`)).toEqual({
+      latitude: -0.9,
+      longitude: -89.6,
+    });
+  });
+
+  it("respeta el hemisferio", () => {
+    expect(extractLatLngFromDMS(`41°23'0"N 2°11'0"E`)).toEqual({
+      latitude: 41.3833333,
+      longitude: 2.1833333,
+    });
+  });
+
+  it("no se inventa coordenadas", () => {
+    expect(extractLatLngFromDMS(null)).toBeNull();
+    expect(extractLatLngFromDMS("")).toBeNull();
+    expect(extractLatLngFromDMS("https://www.google.com/maps/place/La+Nube")).toBeNull();
+    // Solo la latitud: media coordenada no sirve de nada.
+    expect(extractLatLngFromDMS(`0°54'14.7"S`)).toBeNull();
+  });
+
+  it("descarta lo que se parece a una coordenada pero no lo es", () => {
+    // 70 minutos no existen; 100 grados de latitud tampoco.
+    expect(extractLatLngFromDMS(`0°70'14"S 89°36'36"W`)).toBeNull();
+    expect(extractLatLngFromDMS(`100°54'14"S 89°36'36"W`)).toBeNull();
+  });
+});
+
+describe(`el enlace que la app rechazaba, en ${Platform.OS}`, () => {
+  it("resuelve el link corto y saca las coordenadas del nombre", async () => {
+    const corto = "https://maps.app.goo.gl/rJApx1ELEP5fpxwe6?g_st=ac";
+    if (isWeb) {
+      api.get.mockResolvedValue({ data: { resolved: KACHITANTA_URL } });
+    } else {
+      global.fetch = jest.fn().mockResolvedValue({ url: KACHITANTA_URL });
+    }
+
+    await expect(
+      getCoordsFromGoogleMapsLink(corto, { isla: "Isla San Cristóbal" })
+    ).resolves.toEqual(KACHITANTA);
+  });
+
+  it("tambien cuando se pega el texto que comparte la app, con el nombre delante", async () => {
+    const pegado = `KachiTanta - Galápagos\nhttps://maps.app.goo.gl/rJApx1ELEP5fpxwe6?g_st=ac`;
+    if (isWeb) {
+      api.get.mockResolvedValue({ data: { resolved: KACHITANTA_URL } });
+    } else {
+      global.fetch = jest.fn().mockResolvedValue({ url: KACHITANTA_URL });
+    }
+
+    await expect(
+      getCoordsFromGoogleMapsLink(pegado, { isla: "Isla San Cristóbal" })
+    ).resolves.toEqual(KACHITANTA);
+  });
+
+  it("cae en San Cristóbal, no en otra isla", async () => {
+    // Una coordenada mal leida no da error: pone el negocio en el mar o en
+    // la isla equivocada, y eso solo se ve mirando el mapa.
+    const { latitude, longitude } = extractLatLngFromDMS(KACHITANTA_URL);
+    expect(latitude).toBeCloseTo(-0.9, 1);
+    expect(longitude).toBeCloseTo(-89.61, 2);
   });
 });
