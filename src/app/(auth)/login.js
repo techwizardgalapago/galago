@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, Platform, Image } from "react-native";
 import GoogleIcon from "../../../assets/icons/google.svg";
 import * as WebBrowser from "expo-web-browser";
 import * as AuthSession from "expo-auth-session";
@@ -100,8 +100,13 @@ export default function LoginScreen() {
     <AuthBackground>
       <AuthCard style={styles.card}>
         <View style={styles.content}>
-          <View style={styles.avatar} />
-          <AuthTitle>Bienvenidx!</AuthTitle>
+          <Image
+            source={require("../../../assets/logo-galago-azul.png")}
+            style={styles.logo}
+            resizeMode="contain"
+            accessibilityLabel="GalaGO"
+          />
+          <AuthTitle>¡Bienvenido!</AuthTitle>
 
           <View style={styles.form}>
             <AuthInput
@@ -166,11 +171,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 20,
   },
-  avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#9FD4F2",
+  // El PNG es 600x327: se mantiene su proporcion.
+  logo: {
+    width: 140,
+    height: 76,
     marginBottom: 8,
   },
   form: {

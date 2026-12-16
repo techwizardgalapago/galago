@@ -49,7 +49,7 @@ export default function RegisterScreen() {
     <AuthBackground>
       <AuthCard style={styles.card}>
         <View style={styles.content}>
-          <AuthTitle>Bienvenidx!</AuthTitle>
+          <AuthTitle>¡Bienvenido!</AuthTitle>
 
           <View style={styles.form}>
             <AuthInput
